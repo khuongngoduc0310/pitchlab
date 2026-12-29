@@ -198,6 +198,17 @@
       return ((b ^ (b >>> 14)) >>> 0) / 4294967296;
     };
   }
+  // Action families have independent sequences. Observing or drawing from one
+  // player's stream never shifts another player, the match clock or contacts.
+  const ACTION_SEEDS = { reception: 0x4156bae1, delivery: 0x2ea75c61, finish: 0x62d9f3bb };
+  function actionStreams(seed, players) {
+    return Object.fromEntries(
+      Object.entries(ACTION_SEEDS).map(([kind, salt]) => [
+        kind,
+        players.map((p) => stream((seed ^ salt) + Math.imul(p.id + 1, 0x9e3779b1))),
+      ]),
+    );
+  }
   const FEET = ['Right', 'Left', 'Either'];
   const SKILLS = {
     weakFoot: 'Weaker foot',
@@ -675,6 +686,7 @@
       });
       this.rolls = this.players.map((p) => stream(this.seed + Math.imul(p.id + 1, 173893)));
       this.touchRolls = this.players.map((p) => stream((this.seed ^ 0x7a6c3d42) + p.id * 1731));
+      this.actionRolls = actionStreams(this.seed, this.players);
       this.defLog = [];
       this.rest = null;
       this.exchange = null;
