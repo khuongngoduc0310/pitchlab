@@ -1,0 +1,295 @@
+{
+  "version": "0.3.0",
+  "minutes": 90,
+  "settings": "Default teams, variation enabled. Keeper entries in Northbridge, Eastport order. Outside shots measured at the shooter. Live time in minutes.",
+  "matches": [
+    {
+      "seed": 2071,
+      "shots": 89,
+      "onTarget": 38,
+      "goals": 13,
+      "passes": 1911,
+      "completed": 1652,
+      "live": 87.75,
+      "tackles": 336,
+      "longShots": 51,
+      "saves": 25,
+      "outfieldKm": 23.178,
+      "corners": 1,
+      "throws": 5,
+      "regains": 563,
+      "keeperReactions": [
+        32,
+        41
+      ],
+      "wrongSideTargets": [
+        0,
+        41
+      ]
+    },
+    {
+      "seed": 2072,
+      "shots": 96,
+      "onTarget": 40,
+      "goals": 11,
+      "passes": 1893,
+      "completed": 1674,
+      "live": 87.54,
+      "tackles": 291,
+      "longShots": 51,
+      "saves": 29,
+      "outfieldKm": 22.945,
+      "corners": 0,
+      "throws": 13,
+      "regains": 464,
+      "keeperReactions": [
+        39,
+        41
+      ],
+      "wrongSideTargets": [
+        0,
+        41
+      ]
+    },
+    {
+      "seed": 2073,
+      "shots": 97,
+      "onTarget": 47,
+      "goals": 15,
+      "passes": 1895,
+      "completed": 1671,
+      "live": 87.7,
+      "tackles": 275,
+      "longShots": 56,
+      "saves": 32,
+      "outfieldKm": 22.91,
+      "corners": 0,
+      "throws": 10,
+      "regains": 468,
+      "keeperReactions": [
+        39,
+        35
+      ],
+      "wrongSideTargets": [
+        0,
+        35
+      ]
+    },
+    {
+      "seed": 2074,
+      "shots": 107,
+      "onTarget": 54,
+      "goals": 21,
+      "passes": 1853,
+      "completed": 1619,
+      "live": 87.08,
+      "tackles": 309,
+      "longShots": 69,
+      "saves": 33,
+      "outfieldKm": 22.848,
+      "corners": 0,
+      "throws": 14,
+      "regains": 506,
+      "keeperReactions": [
+        38,
+        47
+      ],
+      "wrongSideTargets": [
+        0,
+        47
+      ]
+    },
+    {
+      "seed": 2075,
+      "shots": 101,
+      "onTarget": 49,
+      "goals": 15,
+      "passes": 1867,
+      "completed": 1641,
+      "live": 87.41,
+      "tackles": 305,
+      "longShots": 61,
+      "saves": 35,
+      "outfieldKm": 22.986,
+      "corners": 0,
+      "throws": 13,
+      "regains": 500,
+      "keeperReactions": [
+        40,
+        44
+      ],
+      "wrongSideTargets": [
+        0,
+        44
+      ]
+    },
+    {
+      "seed": 2076,
+      "shots": 105,
+      "onTarget": 58,
+      "goals": 18,
+      "passes": 1868,
+      "completed": 1659,
+      "live": 87.46,
+      "tackles": 303,
+      "longShots": 55,
+      "saves": 40,
+      "outfieldKm": 23.107,
+      "corners": 0,
+      "throws": 16,
+      "regains": 482,
+      "keeperReactions": [
+        37,
+        49
+      ],
+      "wrongSideTargets": [
+        0,
+        49
+      ]
+    },
+    {
+      "seed": 2077,
+      "shots": 113,
+      "onTarget": 50,
+      "goals": 7,
+      "passes": 1874,
+      "completed": 1641,
+      "live": 87.75,
+      "tackles": 274,
+      "longShots": 68,
+      "saves": 43,
+      "outfieldKm": 23.087,
+      "corners": 0,
+      "throws": 9,
+      "regains": 487,
+      "keeperReactions": [
+        50,
+        40
+      ],
+      "wrongSideTargets": [
+        0,
+        40
+      ]
+    },
+    {
+      "seed": 2078,
+      "shots": 105,
+      "onTarget": 55,
+      "goals": 16,
+      "passes": 1910,
+      "completed": 1662,
+      "live": 87.4,
+      "tackles": 295,
+      "longShots": 67,
+      "saves": 39,
+      "outfieldKm": 22.821,
+      "corners": 0,
+      "throws": 12,
+      "regains": 524,
+      "keeperReactions": [
+        43,
+        37
+      ],
+      "wrongSideTargets": [
+        0,
+        37
+      ]
+    },
+    {
+      "seed": 2079,
+      "shots": 106,
+      "onTarget": 58,
+      "goals": 12,
+      "passes": 1882,
+      "completed": 1654,
+      "live": 87.41,
+      "tackles": 294,
+      "longShots": 64,
+      "saves": 46,
+      "outfieldKm": 22.923,
+      "corners": 0,
+      "throws": 10,
+      "regains": 502,
+      "keeperReactions": [
+        43,
+        39
+      ],
+      "wrongSideTargets": [
+        0,
+        39
+      ]
+    },
+    {
+      "seed": 2080,
+      "shots": 85,
+      "onTarget": 39,
+      "goals": 14,
+      "passes": 1861,
+      "completed": 1641,
+      "live": 87.43,
+      "tackles": 326,
+      "longShots": 44,
+      "saves": 25,
+      "outfieldKm": 23.01,
+      "corners": 0,
+      "throws": 14,
+      "regains": 514,
+      "keeperReactions": [
+        36,
+        26
+      ],
+      "wrongSideTargets": [
+        0,
+        26
+      ]
+    },
+    {
+      "seed": 2081,
+      "shots": 104,
+      "onTarget": 53,
+      "goals": 17,
+      "passes": 1884,
+      "completed": 1636,
+      "live": 87.33,
+      "tackles": 276,
+      "longShots": 65,
+      "saves": 36,
+      "outfieldKm": 22.927,
+      "corners": 0,
+      "throws": 10,
+      "regains": 506,
+      "keeperReactions": [
+        53,
+        29
+      ],
+      "wrongSideTargets": [
+        0,
+        29
+      ]
+    },
+    {
+      "seed": 2082,
+      "shots": 98,
+      "onTarget": 47,
+      "goals": 11,
+      "passes": 1871,
+      "completed": 1656,
+      "live": 87.62,
+      "tackles": 286,
+      "longShots": 67,
+      "saves": 36,
+      "outfieldKm": 22.969,
+      "corners": 0,
+      "throws": 10,
+      "regains": 475,
+      "keeperReactions": [
+        38,
+        41
+      ],
+      "wrongSideTargets": [
+        0,
+        41
+      ]
+    }
+  ]
+}

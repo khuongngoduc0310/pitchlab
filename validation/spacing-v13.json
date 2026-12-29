@@ -1,0 +1,695 @@
+{
+  "batches": [
+    {
+      "first": 2071,
+      "last": 2094,
+      "before": {
+        "matches": 24,
+        "pairSecondsPer100Seconds": {
+          "close": 10.146,
+          "persistent": 2.237,
+          "anchor": 17.29,
+          "defClose": 144.395,
+          "defPersistent": 64.76,
+          "freePersistent": 34.519
+        },
+        "options": 1.949,
+        "anglePct": 47.657,
+        "trianglePct": 46.146,
+        "width": 53.632,
+        "depth": 44.703,
+        "exposedPct": 0.106,
+        "losses": 114.917,
+        "breakShots": 2.583,
+        "quick": 2.583,
+        "dismissals": {
+          "Denied a clear chance": 1,
+          "Second yellow": 1
+        },
+        "passes": 1094.375,
+        "completed": 927.042,
+        "shots": 21.75,
+        "xG": 2.844,
+        "goals": 1.75,
+        "reds": 0.083,
+        "fouls": 23.792,
+        "received": {
+          "Courtois": 8.958,
+          "Alexander-Arnold": 75.917,
+          "Carreras": 49.125,
+          "Militão": 47.667,
+          "Rüdiger": 40.75,
+          "Tchouaméni": 95.708,
+          "Rodrygo": 48.333,
+          "Valverde": 94.542,
+          "Mbappé": 9.333,
+          "Bellingham": 17,
+          "Vinícius Jr.": 33.958,
+          "Joan García": 6.458,
+          "Koundé": 43.667,
+          "Balde": 50.75,
+          "Araújo": 37.167,
+          "Cubarsí": 38.25,
+          "de Jong": 60,
+          "Yamal": 17.917,
+          "Olmo": 25.542,
+          "Lewandowski": 21,
+          "Pedri": 69.417,
+          "Raphinha": 35.583
+        },
+        "worst": [
+          [
+            "OOP Mbappé / Bellingham",
+            407.417
+          ],
+          [
+            "OOP de Jong / Lewandowski",
+            358.167
+          ],
+          [
+            "OOP Tchouaméni / Valverde",
+            239.417
+          ],
+          [
+            "OOP Tchouaméni / Bellingham",
+            181.542
+          ],
+          [
+            "OOP Valverde / Bellingham",
+            166.958
+          ],
+          [
+            "OOP de Jong / Olmo",
+            123.979
+          ],
+          [
+            "OOP Tchouaméni / Mbappé",
+            102.479
+          ],
+          [
+            "OOP Valverde / Mbappé",
+            94.729
+          ],
+          [
+            "OOP de Jong / Pedri",
+            92.729
+          ],
+          [
+            "OOP Lewandowski / Pedri",
+            38.979
+          ],
+          [
+            "OOP Militão / Valverde",
+            22.771
+          ],
+          [
+            "OOP Olmo / Lewandowski",
+            22.5
+          ],
+          [
+            "IP Yamal / Olmo",
+            15.917
+          ],
+          [
+            "OOP Araújo / Cubarsí",
+            15.792
+          ]
+        ]
+      },
+      "after": {
+        "matches": 24,
+        "pairSecondsPer100Seconds": {
+          "close": 6.135,
+          "persistent": 0.746,
+          "anchor": 2.821,
+          "defClose": 115.394,
+          "defPersistent": 42.498,
+          "freePersistent": 20.294
+        },
+        "options": 1.953,
+        "anglePct": 48.813,
+        "trianglePct": 47.278,
+        "width": 53.738,
+        "depth": 44.556,
+        "exposedPct": 0.173,
+        "losses": 114.5,
+        "breakShots": 3,
+        "quick": 3,
+        "dismissals": {
+          "Denied a clear chance": 3
+        },
+        "passes": 1074.75,
+        "completed": 902.833,
+        "shots": 22.917,
+        "xG": 2.725,
+        "goals": 1.25,
+        "reds": 0.125,
+        "fouls": 23.5,
+        "received": {
+          "Courtois": 7.917,
+          "Alexander-Arnold": 70.875,
+          "Carreras": 50.333,
+          "Militão": 46.125,
+          "Rüdiger": 38.958,
+          "Tchouaméni": 93.667,
+          "Rodrygo": 40.917,
+          "Valverde": 93.625,
+          "Mbappé": 10.792,
+          "Bellingham": 17.875,
+          "Vinícius Jr.": 36.375,
+          "Joan García": 7.458,
+          "Koundé": 42.75,
+          "Balde": 51.417,
+          "Araújo": 34.333,
+          "Cubarsí": 36.083,
+          "de Jong": 58.083,
+          "Yamal": 16.708,
+          "Olmo": 27.75,
+          "Lewandowski": 24.083,
+          "Pedri": 67.667,
+          "Raphinha": 29.042
+        },
+        "worst": [
+          [
+            "OOP de Jong / Lewandowski",
+            249.646
+          ],
+          [
+            "OOP Mbappé / Bellingham",
+            188.604
+          ],
+          [
+            "OOP Tchouaméni / Bellingham",
+            123.708
+          ],
+          [
+            "OOP Valverde / Bellingham",
+            117.25
+          ],
+          [
+            "OOP Tchouaméni / Valverde",
+            114.979
+          ],
+          [
+            "OOP de Jong / Olmo",
+            102.625
+          ],
+          [
+            "OOP de Jong / Pedri",
+            78.583
+          ],
+          [
+            "OOP Tchouaméni / Mbappé",
+            49.271
+          ],
+          [
+            "OOP Valverde / Mbappé",
+            45
+          ],
+          [
+            "OOP Lewandowski / Pedri",
+            37.479
+          ],
+          [
+            "OOP Militão / Valverde",
+            21.229
+          ],
+          [
+            "OOP Olmo / Lewandowski",
+            18.563
+          ],
+          [
+            "OOP Rüdiger / Tchouaméni",
+            15.542
+          ],
+          [
+            "OOP Araújo / de Jong",
+            14.25
+          ]
+        ]
+      }
+    },
+    {
+      "first": 15001,
+      "last": 15024,
+      "before": {
+        "matches": 24,
+        "pairSecondsPer100Seconds": {
+          "close": 10.583,
+          "persistent": 2.461,
+          "anchor": 17.587,
+          "defClose": 142.266,
+          "defPersistent": 63.397,
+          "freePersistent": 32.768
+        },
+        "options": 1.936,
+        "anglePct": 47.176,
+        "trianglePct": 45.573,
+        "width": 53.658,
+        "depth": 44.678,
+        "exposedPct": 0.151,
+        "losses": 115.583,
+        "breakShots": 2.292,
+        "quick": 2.292,
+        "dismissals": {
+          "Second yellow": 2
+        },
+        "passes": 1074.417,
+        "completed": 907.792,
+        "shots": 21.167,
+        "xG": 2.924,
+        "goals": 1.25,
+        "reds": 0.083,
+        "fouls": 24.917,
+        "received": {
+          "Courtois": 8.917,
+          "Alexander-Arnold": 76.333,
+          "Carreras": 48.625,
+          "Militão": 47.167,
+          "Rüdiger": 43.125,
+          "Tchouaméni": 95.875,
+          "Rodrygo": 47.167,
+          "Valverde": 96,
+          "Mbappé": 9.75,
+          "Bellingham": 17,
+          "Vinícius Jr.": 33.625,
+          "Joan García": 6.042,
+          "Koundé": 42.375,
+          "Balde": 46.833,
+          "Araújo": 35.792,
+          "Cubarsí": 35.042,
+          "de Jong": 55.333,
+          "Yamal": 16.458,
+          "Olmo": 27.375,
+          "Lewandowski": 20.292,
+          "Pedri": 65.5,
+          "Raphinha": 33.167
+        },
+        "worst": [
+          [
+            "OOP Mbappé / Bellingham",
+            367.292
+          ],
+          [
+            "OOP de Jong / Lewandowski",
+            362.396
+          ],
+          [
+            "OOP Tchouaméni / Valverde",
+            230.208
+          ],
+          [
+            "OOP Tchouaméni / Bellingham",
+            172.104
+          ],
+          [
+            "OOP Valverde / Bellingham",
+            152.688
+          ],
+          [
+            "OOP de Jong / Olmo",
+            117.354
+          ],
+          [
+            "OOP de Jong / Pedri",
+            105.896
+          ],
+          [
+            "OOP Tchouaméni / Mbappé",
+            89.125
+          ],
+          [
+            "OOP Valverde / Mbappé",
+            85.375
+          ],
+          [
+            "OOP Lewandowski / Pedri",
+            40.146
+          ],
+          [
+            "OOP Olmo / Lewandowski",
+            23.063
+          ],
+          [
+            "OOP Militão / Valverde",
+            21.333
+          ],
+          [
+            "IP Araújo / de Jong",
+            18.833
+          ],
+          [
+            "IP Yamal / Olmo",
+            18.563
+          ]
+        ]
+      },
+      "after": {
+        "matches": 24,
+        "pairSecondsPer100Seconds": {
+          "close": 6.168,
+          "persistent": 0.763,
+          "anchor": 2.931,
+          "defClose": 115.028,
+          "defPersistent": 42.962,
+          "freePersistent": 20.362
+        },
+        "options": 1.959,
+        "anglePct": 48.74,
+        "trianglePct": 47.309,
+        "width": 53.573,
+        "depth": 44.774,
+        "exposedPct": 0.121,
+        "losses": 114.75,
+        "breakShots": 2.5,
+        "quick": 2.5,
+        "dismissals": {
+          "Denied a clear chance": 1,
+          "Second yellow": 3
+        },
+        "passes": 1092.208,
+        "completed": 922.917,
+        "shots": 22.625,
+        "xG": 2.959,
+        "goals": 1.833,
+        "reds": 0.167,
+        "fouls": 23.625,
+        "received": {
+          "Courtois": 8.167,
+          "Alexander-Arnold": 74.917,
+          "Carreras": 49.333,
+          "Militão": 47.917,
+          "Rüdiger": 43.167,
+          "Tchouaméni": 97.708,
+          "Rodrygo": 46.917,
+          "Valverde": 95.25,
+          "Mbappé": 10.167,
+          "Bellingham": 16.125,
+          "Vinícius Jr.": 36.75,
+          "Joan García": 6.667,
+          "Koundé": 45.958,
+          "Balde": 47.292,
+          "Araújo": 35.125,
+          "Cubarsí": 36.833,
+          "de Jong": 57.125,
+          "Yamal": 17.792,
+          "Olmo": 27.625,
+          "Lewandowski": 23.292,
+          "Pedri": 67.625,
+          "Raphinha": 31.167
+        },
+        "worst": [
+          [
+            "OOP de Jong / Lewandowski",
+            266.792
+          ],
+          [
+            "OOP Mbappé / Bellingham",
+            181.313
+          ],
+          [
+            "OOP Tchouaméni / Bellingham",
+            127.021
+          ],
+          [
+            "OOP Tchouaméni / Valverde",
+            125.667
+          ],
+          [
+            "OOP de Jong / Olmo",
+            115
+          ],
+          [
+            "OOP Valverde / Bellingham",
+            110.333
+          ],
+          [
+            "OOP de Jong / Pedri",
+            79.229
+          ],
+          [
+            "OOP Tchouaméni / Mbappé",
+            50.958
+          ],
+          [
+            "OOP Valverde / Mbappé",
+            49.167
+          ],
+          [
+            "OOP Lewandowski / Pedri",
+            39.563
+          ],
+          [
+            "OOP Militão / Valverde",
+            22.833
+          ],
+          [
+            "OOP Olmo / Lewandowski",
+            19.583
+          ],
+          [
+            "OOP Rüdiger / Tchouaméni",
+            14.729
+          ],
+          [
+            "OOP Araújo / de Jong",
+            12.708
+          ]
+        ]
+      }
+    }
+  ],
+  "pooled": {
+    "before": {
+      "matches": 48,
+      "pairSecondsPer100Seconds": {
+        "close": 10.362,
+        "persistent": 2.348,
+        "anchor": 17.437,
+        "defClose": 143.34,
+        "defPersistent": 64.085,
+        "freePersistent": 33.652
+      },
+      "options": 1.943,
+      "anglePct": 47.419,
+      "trianglePct": 45.862,
+      "width": 53.644,
+      "depth": 44.691,
+      "exposedPct": 0.129,
+      "losses": 115.25,
+      "breakShots": 2.438,
+      "quick": 2.438,
+      "dismissals": {
+        "Denied a clear chance": 1,
+        "Second yellow": 3
+      },
+      "passes": 1084.396,
+      "completed": 917.417,
+      "shots": 21.458,
+      "xG": 2.884,
+      "goals": 1.5,
+      "reds": 0.083,
+      "fouls": 24.354,
+      "received": {
+        "Courtois": 8.938,
+        "Alexander-Arnold": 76.125,
+        "Carreras": 48.875,
+        "Militão": 47.417,
+        "Rüdiger": 41.938,
+        "Tchouaméni": 95.792,
+        "Rodrygo": 47.75,
+        "Valverde": 95.271,
+        "Mbappé": 9.542,
+        "Bellingham": 17,
+        "Vinícius Jr.": 33.792,
+        "Joan García": 6.25,
+        "Koundé": 43.021,
+        "Balde": 48.792,
+        "Araújo": 36.479,
+        "Cubarsí": 36.646,
+        "de Jong": 57.667,
+        "Yamal": 17.188,
+        "Olmo": 26.458,
+        "Lewandowski": 20.646,
+        "Pedri": 67.458,
+        "Raphinha": 34.375
+      },
+      "worst": [
+        [
+          "OOP Mbappé / Bellingham",
+          387.354
+        ],
+        [
+          "OOP de Jong / Lewandowski",
+          360.281
+        ],
+        [
+          "OOP Tchouaméni / Valverde",
+          234.813
+        ],
+        [
+          "OOP Tchouaméni / Bellingham",
+          176.823
+        ],
+        [
+          "OOP Valverde / Bellingham",
+          159.823
+        ],
+        [
+          "OOP de Jong / Olmo",
+          120.667
+        ],
+        [
+          "OOP de Jong / Pedri",
+          99.313
+        ],
+        [
+          "OOP Tchouaméni / Mbappé",
+          95.802
+        ],
+        [
+          "OOP Valverde / Mbappé",
+          90.052
+        ],
+        [
+          "OOP Lewandowski / Pedri",
+          39.563
+        ],
+        [
+          "OOP Olmo / Lewandowski",
+          22.781
+        ],
+        [
+          "OOP Militão / Valverde",
+          22.052
+        ],
+        [
+          "IP Yamal / Olmo",
+          17.24
+        ],
+        [
+          "IP Araújo / de Jong",
+          16.854
+        ]
+      ]
+    },
+    "after": {
+      "matches": 48,
+      "pairSecondsPer100Seconds": {
+        "close": 6.152,
+        "persistent": 0.754,
+        "anchor": 2.877,
+        "defClose": 115.21,
+        "defPersistent": 42.732,
+        "freePersistent": 20.328
+      },
+      "options": 1.956,
+      "anglePct": 48.776,
+      "trianglePct": 47.294,
+      "width": 53.655,
+      "depth": 44.666,
+      "exposedPct": 0.147,
+      "losses": 114.625,
+      "breakShots": 2.75,
+      "quick": 2.75,
+      "dismissals": {
+        "Denied a clear chance": 4,
+        "Second yellow": 3
+      },
+      "passes": 1083.479,
+      "completed": 912.875,
+      "shots": 22.771,
+      "xG": 2.842,
+      "goals": 1.542,
+      "reds": 0.146,
+      "fouls": 23.563,
+      "received": {
+        "Courtois": 8.042,
+        "Alexander-Arnold": 72.896,
+        "Carreras": 49.833,
+        "Militão": 47.021,
+        "Rüdiger": 41.063,
+        "Tchouaméni": 95.688,
+        "Rodrygo": 43.917,
+        "Valverde": 94.438,
+        "Mbappé": 10.479,
+        "Bellingham": 17,
+        "Vinícius Jr.": 36.563,
+        "Joan García": 7.063,
+        "Koundé": 44.354,
+        "Balde": 49.354,
+        "Araújo": 34.729,
+        "Cubarsí": 36.458,
+        "de Jong": 57.604,
+        "Yamal": 17.25,
+        "Olmo": 27.688,
+        "Lewandowski": 23.688,
+        "Pedri": 67.646,
+        "Raphinha": 30.104
+      },
+      "worst": [
+        [
+          "OOP de Jong / Lewandowski",
+          258.219
+        ],
+        [
+          "OOP Mbappé / Bellingham",
+          184.958
+        ],
+        [
+          "OOP Tchouaméni / Bellingham",
+          125.365
+        ],
+        [
+          "OOP Tchouaméni / Valverde",
+          120.323
+        ],
+        [
+          "OOP Valverde / Bellingham",
+          113.792
+        ],
+        [
+          "OOP de Jong / Olmo",
+          108.813
+        ],
+        [
+          "OOP de Jong / Pedri",
+          78.906
+        ],
+        [
+          "OOP Tchouaméni / Mbappé",
+          50.115
+        ],
+        [
+          "OOP Valverde / Mbappé",
+          47.083
+        ],
+        [
+          "OOP Lewandowski / Pedri",
+          38.521
+        ],
+        [
+          "OOP Militão / Valverde",
+          22.031
+        ],
+        [
+          "OOP Olmo / Lewandowski",
+          19.073
+        ],
+        [
+          "OOP Rüdiger / Tchouaméni",
+          15.135
+        ],
+        [
+          "OOP Araújo / de Jong",
+          13.479
+        ]
+      ]
+    }
+  },
+  "improved": {
+    "possession": 48,
+    "defence": 48,
+    "triangles": 37
+  }
+}

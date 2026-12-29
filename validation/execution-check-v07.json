@@ -1,0 +1,110 @@
+{
+  "firstSeed": 2071,
+  "lastSeed": 2118,
+  "results": [
+    {
+      "name": "target",
+      "delivery": "Floated",
+      "matches": 48,
+      "contact": 48,
+      "duel": 45,
+      "wardFirst": 29,
+      "headedShot": 20,
+      "layoff": 4,
+      "secondWon": 11,
+      "secondLost": 12,
+      "shotWithinFive": 22
+    },
+    {
+      "name": "runner",
+      "delivery": "Floated",
+      "matches": 48,
+      "contact": 48,
+      "duel": 46,
+      "wardFirst": 7,
+      "headedShot": 5,
+      "layoff": 0,
+      "secondWon": 22,
+      "secondLost": 20,
+      "shotWithinFive": 6
+    },
+    {
+      "name": "lowReach",
+      "delivery": "Floated",
+      "matches": 48,
+      "contact": 48,
+      "duel": 45,
+      "wardFirst": 13,
+      "headedShot": 12,
+      "layoff": 1,
+      "secondWon": 13,
+      "secondLost": 22,
+      "shotWithinFive": 12
+    },
+    {
+      "name": "strongMarker",
+      "delivery": "Floated",
+      "matches": 48,
+      "contact": 48,
+      "duel": 45,
+      "wardFirst": 16,
+      "headedShot": 13,
+      "layoff": 2,
+      "secondWon": 17,
+      "secondLost": 16,
+      "shotWithinFive": 14
+    },
+    {
+      "name": "target",
+      "delivery": "Low",
+      "matches": 48,
+      "contact": 0,
+      "duel": 0,
+      "wardFirst": 17,
+      "headedShot": 0,
+      "layoff": 0,
+      "secondWon": 0,
+      "secondLost": 0,
+      "shotWithinFive": 6
+    },
+    {
+      "name": "runner",
+      "delivery": "Low",
+      "matches": 48,
+      "contact": 0,
+      "duel": 0,
+      "wardFirst": 13,
+      "headedShot": 0,
+      "layoff": 0,
+      "secondWon": 0,
+      "secondLost": 0,
+      "shotWithinFive": 14
+    },
+    {
+      "name": "lowReach",
+      "delivery": "Low",
+      "matches": 48,
+      "contact": 0,
+      "duel": 0,
+      "wardFirst": 17,
+      "headedShot": 0,
+      "layoff": 0,
+      "secondWon": 0,
+      "secondLost": 0,
+      "shotWithinFive": 6
+    },
+    {
+      "name": "strongMarker",
+      "delivery": "Low",
+      "matches": 48,
+      "contact": 0,
+      "duel": 0,
+      "wardFirst": 17,
+      "headedShot": 0,
+      "layoff": 0,
+      "secondWon": 0,
+      "secondLost": 0,
+      "shotWithinFive": 6
+    }
+  ]
+}

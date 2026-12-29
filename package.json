@@ -1,0 +1,28 @@
+{
+  "name": "pitchlab",
+  "version": "1.5.0",
+  "private": true,
+  "description": "An original 11 v 11 football positioning and decision simulator",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test runs.test.js spacing.test.js squads.test.js match.test.js defence.test.js tactics.test.js roles.test.js execution.test.js planning.test.js pieces.test.js finishing.test.js rotations.test.js realism.test.js analytics.test.js replay.test.js graphics.test.js",
+    "check:graphics": "node validation/graphics-check.cjs",
+    "check:attack": "node validation/spacing-check.cjs . 24 2071 v14",
+    "study:attack": "node validation/attack-study.cjs",
+    "check:spacing": "node validation/spacing-check.cjs",
+    "check:rotations": "node validation/rotation-check.cjs",
+    "benchmark:planning": "node realism.js planning",
+    "benchmark:pieces": "node realism.js pieces",
+    "benchmark:finishing": "node realism.js finishing",
+    "check:restarts": "node validation/restart-check.cjs",
+    "check:familiarity": "node validation/familiarity-check.cjs",
+    "check:execution": "node validation/execution-check.cjs",
+    "benchmark:execution": "node realism.js execution",
+    "benchmark:roles": "node realism.js roles",
+    "check:roles": "node validation/role-check.cjs",
+    "benchmark:realism": "node realism.js",
+    "study": "node realism.js study validation/study-v11.json && node realism.js swap validation/swapped-v11.json",
+    "benchmark": "node compare.js",
+    "benchmark:tactics": "node compare-tactics.js"
+  }
+}

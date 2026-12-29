@@ -1,0 +1,523 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#101415" />
+    <title>PitchLab 1.5 — Real Madrid vs Barcelona</title>
+    <link rel="icon" href="mark.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="analysis.css" />
+    <link rel="stylesheet" href="board.css" />
+    <link rel="stylesheet" href="restarts.css" />
+  </head>
+  <body>
+    <header>
+      <div class="wrap head">
+        <div class="brand">
+          <img src="mark.svg" alt="" width="35" height="35" />
+          <h1>PitchLab</h1>
+        </div>
+        <span class="tagline">Match simulator · 1.5</span>
+        <div class="top-actions">
+          <button class="top-button" id="squadOpen" aria-label="Squads" title="Choose the starting elevens">
+            <i data-icon="shirt"></i><span>Squads</span>
+          </button>
+          <button class="top-button" id="sandbox" title="Set up a tactical scenario">
+            <i data-icon="tactic"></i><span>Scenarios</span>
+          </button>
+          <button class="top-button" id="seedButton" title="Match setup and seed">
+            <i data-icon="dice"></i><span>Seed <b id="seed">2071</b></span
+            ><i data-icon="down"></i>
+          </button>
+          <button class="top-button restart" id="restart" title="Restart this match with the same seed">
+            <i data-icon="restart"></i><span>Restart</span>
+          </button>
+          <button class="icon-btn" id="help" title="Controls and guide" aria-label="Controls and guide">
+            <i data-icon="question"></i>
+          </button>
+        </div>
+      </div>
+    </header>
+    <section class="wrap" id="sceneBar" hidden>
+      <div><strong id="sceneName"></strong><small id="sceneHint"></small></div>
+      <button id="nextLoss" hidden title="Play to Northbridge’s next loss of possession with cover assigned">
+        Next loss
+      </button>
+      <button id="compareRuns">Compare runs</button><button id="replayScene">Replay</button
+      ><button id="resetScene">Reset positions</button><button id="backMatch">Return to match</button>
+    </section>
+    <main class="wrap">
+      <section class="match" aria-label="Live match">
+        <div class="scorebar">
+          <div class="time"><span class="live" id="status">Live</span><time id="clock">00:00</time></div>
+          <div class="teams">
+            <button class="club home" data-side="0" title="Edit Real Madrid tactics">
+              <span class="team-label"
+                ><strong data-club="0">Real Madrid</strong><small id="system0"></small></span
+              ><span class="crest" id="crest0"></span>
+            </button>
+            <div class="score"><b id="score0">0</b><span>–</span><b id="score1">0</b></div>
+            <button class="club away" data-side="1" title="Edit Barcelona tactics">
+              <span class="crest" id="crest1"></span
+              ><span class="team-label"
+                ><strong data-club="1">Barcelona</strong><small id="system1"></small
+              ></span>
+            </button>
+          </div>
+          <div class="half">
+            <span id="half">1st half</span
+            ><button class="icon-btn" id="full" aria-label="Toggle pitch focus" title="Focus on pitch (F)">
+              <i data-icon="expand"></i>
+            </button>
+          </div>
+        </div>
+        <div class="game">
+          <canvas
+            id="pitch"
+            tabindex="0"
+            aria-label="11 against 11. Choose a player on the pitch or use the player picker in the inspector."
+          ></canvas>
+          <div class="banner" id="banner" hidden></div>
+          <div id="hover" hidden></div>
+        </div>
+        <div class="below">
+          <div class="transport">
+            <button id="play" class="primary circle" aria-label="Pause" title="Pause (Space)">
+              <i data-icon="pause"></i>
+            </button>
+            <button
+              id="step"
+              class="icon-btn"
+              aria-label="Step forward 0.3 seconds"
+              title="Step 0.3 s (Right arrow)"
+            >
+              <i data-icon="step"></i>
+            </button>
+            <button
+              id="frameStep"
+              class="icon-btn"
+              aria-label="Advance one frame"
+              title="Advance 1/30 second (Shift + Right arrow)"
+              hidden
+            >
+              <i data-icon="frame"></i>
+            </button>
+            <button
+              id="replay"
+              class="icon-btn"
+              aria-label="Replay last 12 seconds"
+              title="Replay last 12 seconds (V)"
+              disabled
+            >
+              <i data-icon="replay"></i>
+            </button>
+            <label class="speed">
+              <select id="speed" aria-label="Playback speed">
+                <option value=".25">0.25×</option>
+                <option value=".5">0.5×</option>
+                <option value="1" selected>1×</option>
+                <option value="2">2×</option>
+                <option value="4">4×</option>
+                <option value="8">8×</option>
+                <option value="16">16×</option>
+                <option value="32">32×</option>
+                <option value="max">Max</option>
+              </select>
+              <i data-icon="down"></i>
+            </label>
+          </div>
+          <div class="view-tools">
+            <div class="view-modes" role="group" aria-label="Match view">
+              <button data-view="watch" aria-pressed="true" title="Follow the ball and nearby players (1)">
+                <i data-icon="watch"></i>Watch
+              </button>
+              <button
+                data-view="tactical"
+                aria-pressed="false"
+                title="Follow team shape, runs and passes (2)"
+              >
+                <i data-icon="tactic"></i>Tactical
+              </button>
+              <button
+                data-view="analysis"
+                aria-pressed="false"
+                title="Inspect decisions and step frame by frame (3)"
+              >
+                <i data-icon="scan"></i>Analysis
+              </button>
+            </div>
+            <button
+              id="layerToggle"
+              aria-controls="pitchLayers"
+              aria-expanded="false"
+              aria-label="Pitch layers"
+              title="Pitch layers and player names"
+            >
+              <i data-icon="layers"></i><span>Layers</span>
+            </button>
+            <div id="pitchLayers" role="group" aria-label="Pitch layers" hidden>
+              <div class="layer-heading">
+                <strong>Pitch layers</strong><button id="presetReset">Restore defaults</button>
+              </div>
+              <label class="view-setting" for="nameMode"
+                >Player names
+                <select id="nameMode" title="Cycle name visibility (N)">
+                  <option value="auto">Contextual</option>
+                  <option value="all">All players</option>
+                  <option value="off">Off</option>
+                </select>
+              </label>
+              <label class="view-setting" id="shapeSide" for="shapeTeam" hidden
+                >Team shape
+                <select id="shapeTeam" aria-label="Team shape">
+                  <option value="0"></option>
+                  <option value="1"></option>
+                </select>
+              </label>
+              <div class="layers">
+                <button
+                  data-layer="shape"
+                  aria-pressed="false"
+                  title="Connect teammates in each formation line (S)"
+                >
+                  <i data-icon="shape"></i>Shape
+                </button>
+                <button
+                  data-layer="cover"
+                  aria-pressed="false"
+                  title="Show the back line, midfield screen and runs waiting for cover (C)"
+                >
+                  <i data-icon="cover"></i>Cover
+                </button>
+                <button
+                  data-layer="targets"
+                  aria-pressed="false"
+                  title="Show role anchors, five lanes and spacing adjustments (T)"
+                >
+                  <i data-icon="target"></i>Targets
+                </button>
+                <button
+                  data-layer="options"
+                  aria-pressed="false"
+                  title="Show the selected player's choices (O)"
+                >
+                  <i data-icon="route"></i>Options
+                </button>
+                <button
+                  data-layer="runs"
+                  id="runsLayer"
+                  aria-pressed="false"
+                  title="Show attacking runs and passing windows (R)"
+                >
+                  <i data-icon="arrow"></i>Runs
+                </button>
+                <button
+                  data-layer="passes"
+                  aria-pressed="false"
+                  title="Show the intended destination of the pass in flight"
+                >
+                  <i data-icon="pass"></i>Passes
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="subbar">
+          <div class="key" id="mainKey">
+            <span id="keyCarrier"><i class="sample carrier"></i><b id="carrierText">Possession</b></span
+            ><span id="keySelected" hidden><i class="sample selected"></i>Selected</span
+            ><span id="keyShape"><i class="sample shape"></i>Team shape</span
+            ><span id="keyTargets" hidden><i class="sample targets"></i>Role anchor</span
+            ><span id="keyOptions"><i class="sample option"></i>Chosen action</span>
+          </div>
+          <div class="key" id="runKey" hidden>
+            <span>Attack</span><span>Support</span><span>Pass</span><span>Blocked</span>
+            <button id="nextRun" title="Advance to the next open pass to a runner and pause">Next run</button>
+          </div>
+          <div class="key" id="coverKey" hidden>
+            <strong id="coverStatus"></strong>
+            <span class="coverLine">Back line</span><span class="coverScreen">Screen</span>
+          </div>
+          <div class="key defkey" id="defKey" hidden>
+            <span><i class="assign lead">P</i>Press</span>
+            <span><i class="assign cover">C</i>Cover</span>
+            <span><i class="assign screen">S</i>Screen</span>
+            <span id="denyKey" hidden><i class="assign jump">D</i>Deny</span>
+            <span><i class="defline"></i>Back line</span>
+          </div>
+          <div class="sub-actions">
+            <button id="highlights" class="sub-button" type="button" title="Replay archived goals" hidden>
+              <i data-icon="film"></i><span id="highlightsLabel">Highlights (0)</span>
+            </button>
+            <button id="latest" title="View match events">
+              <i data-icon="pulse"></i><span></span><i data-icon="right"></i>
+            </button>
+          </div>
+        </div>
+      </section>
+      <aside>
+        <nav class="tabs" aria-label="Analysis panels">
+          <button data-tab="inspect" aria-pressed="false"><i data-icon="scan"></i>Inspector</button>
+          <button data-tab="defending" aria-pressed="false" title="Follow the defending unit (D)">
+            Defence
+          </button>
+          <button data-tab="tactics" aria-pressed="true"><i data-icon="tactic"></i>Tactics</button>
+          <button data-tab="stats" aria-pressed="false"><i data-icon="bars"></i>Stats</button>
+        </nav>
+        <section id="defending" hidden>
+          <div class="section-title">
+            <h2 id="defTeam"></h2>
+            <button
+              class="icon-btn"
+              id="editBlock"
+              title="Edit the defending team's plan"
+              aria-label="Edit the defending team's plan"
+            >
+              <i data-icon="sliders"></i>
+            </button>
+          </div>
+          <div class="blockCard">
+            <div class="mini-head"><span id="blockType"></span><span id="blockDepth"></span></div>
+            <h3 id="trigger"></h3>
+            <p id="priority"></p>
+          </div>
+          <div class="section-title assignment-head">
+            <h2>Assignments</h2>
+            <small>Press / 20</small>
+          </div>
+          <div id="jobs">
+            <button class="task" data-job="lead">
+              <i class="assign lead">P</i><span><b></b><small></small></span><strong></strong
+              ><i data-icon="right"></i>
+            </button>
+            <button class="task" data-job="cover">
+              <i class="assign cover">C</i><span><b></b><small></small></span><strong></strong
+              ><i data-icon="right"></i>
+            </button>
+            <button class="task" data-job="screen">
+              <i class="assign screen">S</i><span><b></b><small></small></span><strong></strong
+              ><i data-icon="right"></i>
+            </button>
+            <button class="task" data-job="jump" hidden>
+              <i class="assign jump">D</i><span><b></b><small></small></span><strong></strong
+              ><i data-icon="right"></i>
+            </button>
+          </div>
+          <div class="section-title duel-head">
+            <h2 id="duelTitle">Ball pressure</h2>
+            <small id="duelGap"></small>
+          </div>
+          <div class="duelSummary"><span id="duelState"></span><span id="touchState"></span></div>
+          <div id="exposureBar"><i></i></div>
+          <div id="threat"></div>
+          <div class="section-title draw-list">
+            <h2>On the pitch</h2>
+            <label class="switch"><input id="defLayer" type="checkbox" checked /><span></span>Show</label>
+          </div>
+          <div class="def-options">
+            <button data-draw="marks" aria-pressed="true" title="Show assigned marking pairs">Marks</button>
+            <button data-draw="shadow" aria-pressed="true" title="Project a passing lane behind the presser">
+              Shadow
+            </button>
+            <button
+              data-draw="threats"
+              aria-pressed="false"
+              title="Highlight the three highest-rated off-ball threats"
+            >
+              Threats
+            </button>
+          </div>
+          <button id="duelLog" class="more">
+            <i data-icon="history"></i>Challenges &amp; handovers<i data-icon="right"></i>
+          </button>
+        </section>
+        <section id="inspect" hidden>
+          <div class="section-title">
+            <h2>Player focus</h2>
+            <label class="switch"
+              ><input type="checkbox" id="follow" checked /><span></span>Follow ball</label
+            >
+          </div>
+          <div class="person">
+            <div id="shirt" class="shirt"></div>
+            <button class="identity" id="pick">
+              <strong id="name"></strong><i data-icon="down"></i><small id="role"></small>
+            </button>
+            <button
+              id="attributes"
+              title="Player attributes and instructions"
+              aria-label="Player attributes and instructions"
+              class="icon-btn"
+            >
+              <i data-icon="sliders"></i>
+            </button>
+          </div>
+          <div class="decision">
+            <div class="mini-head"><span id="phase"></span><span id="decTime"></span></div>
+            <div class="verb">
+              <i id="actionIcon" data-icon="arrow"></i>
+              <h3 id="action"></h3>
+            </div>
+            <p id="why"></p>
+            <p id="execution" hidden></p>
+            <button type="button" id="partner" hidden></button>
+          </div>
+          <div class="coverRead" id="runRead" hidden>
+            <div><strong id="runName"></strong><small id="runPhase"></small></div>
+            <p id="runWhy"></p>
+            <div id="runLinks">
+              <button id="runPeer"></button><button id="runHistory">Review runs</button>
+            </div>
+          </div>
+          <div class="coverRead" id="spacingRead" hidden>
+            <div><strong id="laneName"></strong><small id="laneShift"></small></div>
+            <p id="spacingWhy" hidden></p>
+            <button type="button" id="spacingPeer"></button>
+          </div>
+          <div class="coverRead" id="coverRead" hidden>
+            <div><strong id="coverTeam"></strong><small id="coverState"></small></div>
+            <div id="coverShirts"></div>
+            <p id="coverReason"></p>
+          </div>
+          <div class="section-title opts">
+            <h2>Decision options</h2>
+            <small title="Model probability of choosing an action">Choice %</small>
+          </div>
+          <div id="choices"></div>
+          <div class="position">
+            <div class="section-title">
+              <h2>Positioning</h2>
+              <span id="sideLabel"></span>
+            </div>
+            <div class="measures">
+              <div><small>From shape</small><b id="distance"></b></div>
+              <div><small>To target</small><b id="toTarget"></b></div>
+              <div><small>Speed</small><b id="velocity"></b></div>
+            </div>
+            <div class="pair" id="rolePair">
+              <div><span>In possession</span><strong id="attackingRole"></strong></div>
+              <div><span>Out of possession</span><strong id="defendingRole"></strong></div>
+            </div>
+          </div>
+          <button class="more" id="liveBoard">
+            <i data-icon="shape"></i><span>Visualise positioning<small id="fitNote"></small></span
+            ><i data-icon="right"></i>
+          </button>
+          <button class="more" id="review">
+            <i data-icon="history"></i>Review last decisions<i data-icon="right"></i>
+          </button>
+        </section>
+        <section id="tactics">
+          <div class="team-toggle">
+            <button data-team="0" aria-pressed="true">
+              <i class="team-dot home-dot"></i><span data-club="0">Real Madrid</span>
+            </button>
+            <button data-team="1" aria-pressed="false">
+              <i class="team-dot away-dot"></i><span data-club="1">Barcelona</span>
+            </button>
+          </div>
+          <div class="section-title">
+            <h2>Formation</h2>
+            <span class="hint" id="effectivePhase">Applies live</span>
+          </div>
+          <div class="two">
+            <label>In possession<select data-set="attack"></select></label>
+            <label>Out of possession<select data-set="defend"></select></label>
+          </div>
+          <button class="more board-btn" id="playerEdit">
+            <i data-icon="shirt"></i>Roles &amp; instructions<i data-icon="right"></i>
+          </button>
+          <button class="more" id="boardOpen">
+            <i data-icon="shape"></i
+            ><span>Tactical visualiser<small>Swap positions · Compare shapes</small></span
+            ><i data-icon="right"></i>
+          </button>
+          <button class="more" id="pieceOpen">
+            <i data-icon="target"></i>Set pieces <small id="pieceNote"></small><i data-icon="right"></i>
+          </button>
+          <div id="ranges"></div>
+          <button class="more" id="attackSettings">
+            <i data-icon="arrow"></i><span>Attacking plan<small id="attackSummary"></small></span
+            ><i data-icon="right"></i>
+          </button>
+          <button class="more" id="planSettings">
+            <i data-icon="sliders"></i><span>Defensive plan<small id="policySummary"></small></span
+            ><i data-icon="right"></i>
+          </button>
+          <label class="switch setting"
+            ><input id="overlap" type="checkbox" checked /><span></span>Enable runs from full-back</label
+          >
+          <div class="divider"></div>
+          <label class="switch setting"
+            ><input id="vary" type="checkbox" checked /><span></span>Vary close decisions</label
+          >
+          <button class="more" id="saveLoad">
+            <i data-icon="history"></i>Saved tactics <i data-icon="right"></i>
+          </button>
+        </section>
+        <section id="stats" hidden>
+          <div class="am-intro">
+            <h2>Match analysis</h2>
+            <small id="amClub"></small>
+          </div>
+          <div class="am-launch">
+            <button data-open-map="heat"><canvas id="miniHeat" aria-hidden="true"></canvas>Heatmap</button>
+            <button data-open-map="pass"><canvas id="miniPass" aria-hidden="true"></canvas>Pass map</button>
+            <button data-open-map="network">
+              <canvas id="miniNetwork" aria-hidden="true"></canvas>Network
+            </button>
+          </div>
+          <button class="more" id="refOpen">
+            <i data-icon="history"></i>Referee report <small id="refNote"></small><i data-icon="right"></i>
+          </button>
+          <button class="more" id="shotReview">
+            <i data-icon="target"></i>Shot map <small id="shotCount"></small><i data-icon="right"></i>
+          </button>
+          <button class="more" id="runReview">
+            <i data-icon="arrow"></i>Attacking runs <small id="runCount"></small><i data-icon="right"></i>
+          </button>
+          <button class="more" id="airReview">
+            <i data-icon="history"></i>High balls <small id="airCount"></small><i data-icon="right"></i>
+          </button>
+          <div class="live-minutes"><span>Ball in play</span><b id="liveTime">00:00</b></div>
+          <div class="stat-teams">
+            <span><i class="team-dot home-dot"></i><span data-club="0">Real Madrid</span></span
+            ><span><span data-club="1">Barcelona</span><i class="team-dot away-dot"></i></span>
+          </div>
+          <div id="numbers"></div>
+          <div class="section-title">
+            <h2>Match events</h2>
+            <small id="matchLength"></small>
+          </div>
+          <div id="feed"></div>
+        </section>
+      </aside>
+    </main>
+    <dialog id="modal">
+      <div class="modal-head">
+        <h2 id="dialogTitle"></h2>
+        <button class="icon-btn" id="close" aria-label="Close"><i data-icon="close"></i></button>
+      </div>
+      <div id="dialogBody"></div>
+    </dialog>
+    <script defer src="defence.js"></script>
+    <script defer src="rotations.js"></script>
+    <script defer src="spacing.js"></script>
+    <script defer src="runs.js"></script>
+    <script defer src="tactics.js"></script>
+    <script defer src="analytics.js"></script>
+    <script defer src="planning.js"></script>
+    <script defer src="rules.js"></script>
+    <script defer src="pieces.js"></script>
+    <script defer src="finishing.js"></script>
+    <script defer src="squads.js"></script>
+    <script defer src="engine.js"></script>
+    <script defer src="replay.js"></script>
+    <script defer src="field.js"></script>
+    <script defer src="analysis-ui.js"></script>
+    <script defer src="board.js"></script>
+    <script defer src="restarts.js"></script>
+    <script defer src="app.js"></script>
+  </body>
+</html>

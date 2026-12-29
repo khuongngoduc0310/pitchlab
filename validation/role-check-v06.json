@@ -1,0 +1,200 @@
+{
+  "roles": [
+    31,
+    24
+  ],
+  "wideSlots": [
+    [
+      "4-2-3-1",
+      "RM",
+      0.77
+    ],
+    [
+      "4-1-4-1",
+      "RM",
+      0.63
+    ],
+    [
+      "4-4-2",
+      "RM",
+      0.53
+    ],
+    [
+      "3-4-3",
+      "RWB",
+      0.5
+    ],
+    [
+      "3-5-2",
+      "RWB",
+      0.46
+    ],
+    [
+      "5-3-2",
+      "RM",
+      0.52
+    ]
+  ],
+  "inversion": [
+    {
+      "role": "Full-back",
+      "phase": "Build-up",
+      "ballDepth": 6.43,
+      "startingWidth": 25,
+      "anchorWidth": 30.684
+    },
+    {
+      "role": "Overlapping full-back",
+      "phase": "Build-up",
+      "ballDepth": 6.43,
+      "startingWidth": 25,
+      "anchorWidth": 30.684
+    },
+    {
+      "role": "Inverted full-back",
+      "phase": "Build-up",
+      "ballDepth": 6.43,
+      "startingWidth": 25,
+      "anchorWidth": 26.684
+    },
+    {
+      "role": "Inverted wing-back",
+      "phase": "Build-up",
+      "ballDepth": 6.43,
+      "startingWidth": 25,
+      "anchorWidth": 26.684
+    }
+  ],
+  "flank": [
+    {
+      "rightRun": "Overlap",
+      "decision": "Carry inside",
+      "hartWidthMinusSilvaAt2s": 12.852
+    },
+    {
+      "rightRun": "Underlap",
+      "decision": "Take the outside lane",
+      "hartWidthMinusSilvaAt2s": -1.627
+    }
+  ],
+  "pair": [
+    {
+      "roles": [
+        "Half-back",
+        "Holding midfielder"
+      ],
+      "initialPlayerGap": 14.318,
+      "initialAnchorGap": 15.214
+    },
+    {
+      "roles": [
+        "Half-back",
+        "Half-back"
+      ],
+      "initialPlayerGap": 14.318,
+      "initialAnchorGap": 14.428
+    }
+  ],
+  "nine": [
+    {
+      "role": "Channel forward",
+      "wardDepth": 76.57,
+      "silvaDepth": 77.41,
+      "silvaJob": "Hart has advanced outside. Offer a pass in the half-space."
+    },
+    {
+      "role": "False nine",
+      "wardDepth": 66.331,
+      "silvaDepth": 78.669,
+      "silvaJob": "Attack the channel vacated by Ward dropping short."
+    }
+  ],
+  "press": [
+    {
+      "seed": 2071,
+      "player": "Hugo Stone",
+      "settings": [
+        [
+          "Pressing midfielder",
+          "Role default",
+          16
+        ],
+        [
+          "Central midfielder",
+          "More often",
+          16
+        ],
+        [
+          "Central midfielder",
+          "Role default",
+          11
+        ]
+      ],
+      "ticks": 171000,
+      "differentTicks": 167642,
+      "firstChange": {
+        "seconds": 111.967,
+        "jobs": [
+          "anticipate",
+          "mark"
+        ],
+        "receiver": "Park",
+        "cover": "Laurent"
+      },
+      "denyStarts": [
+        81,
+        0
+      ],
+      "denySeconds": [
+        31.567,
+        0
+      ],
+      "shotsEqual": false,
+      "totalsEqual": false,
+      "controlFirstChange": 11.367
+    },
+    {
+      "seed": 2026,
+      "player": "Hugo Stone",
+      "settings": [
+        [
+          "Pressing midfielder",
+          "Role default",
+          16
+        ],
+        [
+          "Central midfielder",
+          "More often",
+          16
+        ],
+        [
+          "Central midfielder",
+          "Role default",
+          11
+        ]
+      ],
+      "ticks": 176400,
+      "differentTicks": 173316,
+      "firstChange": {
+        "seconds": 102.833,
+        "jobs": [
+          "anticipate",
+          "mark"
+        ],
+        "receiver": "Park",
+        "cover": "Laurent"
+      },
+      "denyStarts": [
+        89,
+        0
+      ],
+      "denySeconds": [
+        37.933,
+        0
+      ],
+      "shotsEqual": false,
+      "totalsEqual": false,
+      "controlFirstChange": 10.867
+    }
+  ]
+}
