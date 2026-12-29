@@ -50,14 +50,23 @@ test('The outlet filter tracks a prepared pass through release and reception wit
   assert.equal(A.passes(m, { ...q, delivery: 'Headed layoff' }).length, 0);
 });
 
-test('A full 90 with and without analytics matches the saved v1.1 seed 2071 replay', () => {
-  // Historical samples are retained. Restarts and discipline must be
-  // identical with the recorder enabled or disabled.
-  const saved = require('./validation/cover-v11-samples.json').matches.find(
-    (row) => row.mode === 'baseline' && row.seed === 2071,
-  );
+test('A full 90 with and without analytics matches the saved v1.6 seed 2071 replay', () => {
+  // The v1.1 sample is retained for historical comparisons. All live fixtures
+  // now use the same movement physics, including this lab match.
+  const saved = require('./validation/lab-v16-seed2071.json');
+  const exits = [[], []];
   function play(analytics) {
     const m = new Match({ fixture: 'lab', minutes: 90, seed: saved.seed, analytics });
+    // The new replay includes a sending-off. Use the recorder-free match
+    // clock to measure exactly how many player-seconds each side lost.
+    if (!analytics) {
+      const dismiss = m.dismiss;
+      m.dismiss = function (p) {
+        const active = !p.sentOff;
+        dismiss.call(this, p);
+        if (active && p.sentOff) exits[p.s].push(this.stats.map((s) => s.possession));
+      };
+    }
     while (!m.ended) m.step();
     return m;
   }
@@ -83,6 +92,9 @@ test('A full 90 with and without analytics matches the saved v1.1 seed 2071 repl
   ])
     assert.deepEqual(a[k], b[k], k);
   const rec = a.analytics;
+  assert.equal(a.ticks, saved.ticks);
+  assert.equal(a.foulLog.length, saved.fouls);
+  assert.equal(a.restartLog.length, saved.restarts);
   assert.deepEqual(
     a.stats.map((s) => s.goals),
     [saved.home, saved.away],
@@ -133,8 +145,12 @@ test('A full 90 with and without analytics matches the saved v1.1 seed 2071 repl
     const all = A.heat(rec, q),
       on = A.heat(rec, { ...q, mode: 'in' }),
       off = A.heat(rec, { ...q, mode: 'out' });
-    close(all.weight / 11, rec.liveTicks * STEP);
-    close(on.weight / 11, s.possession);
+    assert.equal(exits[side].length, s.reds);
+    const live = rec.liveTicks * STEP;
+    const lost = sum(exits[side].map((at) => live - sum(at)));
+    const lostOn = sum(exits[side].map((at) => s.possession - at[side]));
+    close(all.weight, 11 * live - lost);
+    close(on.weight, 11 * s.possession - lostOn);
     close(on.weight + off.weight, all.weight);
     close(sum(halves.map((w) => A.heat(rec, w).weight)), all.weight);
     close(sum(all.thirds), all.weight);

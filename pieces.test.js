@@ -165,7 +165,8 @@ test('the same contact in the last-defender scene changes when Fox covers the go
   assert.equal(covered.foulLog[0].card, null);
   assert.equal(covered.onField[1].length, 11);
   const late = scene('advantage');
-  late.advance(6);
+  // The booking follows the next stoppage, which depends on live play.
+  while (late.foulLog[0].shownAt == null && late.t < 20) late.step();
   assert.equal(late.foulLog[0].advantage, 'Played');
   assert.equal(late.foulLog[0].card, 'Yellow');
   assert.ok(late.foulLog[0].shownAt > late.foulLog[0].t);

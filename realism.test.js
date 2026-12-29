@@ -11,7 +11,9 @@ function chance(s = 0) {
     keeper = rivals[0];
   for (const p of m.players) Object.assign(p, { x: 50, y: 5 + p.n, vx: 0, vy: 0 });
   Object.assign(keeper, { x: s ? 2 : 103, y: 34 });
-  Object.assign(player, { x: s ? 20 : 85, y: 34 });
+  // The kickoff taker now faces the opening pass. Mirror the body and gaze
+  // along with the synthetic shot positions at the two ends.
+  Object.assign(player, { x: s ? 20 : 85, y: 34, facing: s ? Math.PI : 0, lookAngle: s ? Math.PI : 0 });
   m.side = s;
   m.receive(player, null);
   m.updateShape(true);

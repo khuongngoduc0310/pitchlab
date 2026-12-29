@@ -3,7 +3,16 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { Match, dist, STEP } = require('./engine.js');
 const {
-  PitchView: { makeMotion, project, contextNames, layoutNames, shirtSize, shirtFloor },
+  PitchView: {
+    makeMotion,
+    project,
+    contextNames,
+    layoutNames,
+    shirtSize,
+    shirtFloor,
+    movementInfo,
+    showMovement,
+  },
   makeField,
 } = require('./field.js');
 const Replay = require('./replay.js');
@@ -80,6 +89,32 @@ test('intermediate paints interpolate at fractional ticks, with shortest-angle t
   close(final.byId[a.id].x / 10 - 5, a.x);
   close(final.ball.x / 10 - 5, m.ball.x);
   close(a.x, 47.2);
+});
+test('look direction wraps independently of body and legacy frames remain usable', () => {
+  const { m, a } = duel(),
+    motion = makeMotion();
+  a.facing = 0;
+  a.lookAngle = Math.PI - 0.1;
+  motion.capture(m);
+  m.ticks++;
+  a.lookAngle = -Math.PI + 0.1;
+  const q = project(m, 1150, motion.before(m), 0.5).byId[a.id];
+  close(q.facing, 0);
+  close(q.lookAngle, Math.PI);
+  delete a.lookAngle;
+  assert.equal(movementInfo(a).look, null);
+  close(project(m, 1150).byId[a.id].lookAngle, a.facing);
+});
+test('movement readout separates body-relative look and travel and hides stationary travel', () => {
+  const p = { facing: 0, lookAngle: Math.PI / 2, vx: 0, vy: -2, motionMode: 'jockey', turnRate: -1 };
+  assert.deepEqual(movementInfo(p), { mode: 'jockey', speed: 2, look: 90, travel: -90, turn: -1 });
+  p.vy = 0;
+  assert.equal(movementInfo(p).travel, null);
+  assert.equal(showMovement({ mode: 'watch', options: true }), false);
+  assert.equal(showMovement({ mode: 'tactical', options: true }), false);
+  assert.equal(showMovement({ mode: 'analysis', options: false }), false);
+  assert.equal(showMovement({ mode: 'analysis', options: true, defence: true }), false);
+  assert.equal(showMovement({ mode: 'analysis', options: true }), true);
 });
 test('resets, stoppages, turnovers and teleports do not blend through old positions', () => {
   const { m, a } = duel(),

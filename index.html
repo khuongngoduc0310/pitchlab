@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#101415" />
-    <title>PitchLab 1.5 — Real Madrid vs Barcelona</title>
+    <title>PitchLab 1.6 — Real Madrid vs Barcelona</title>
     <link rel="icon" href="mark.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="style.css" />
     <link rel="stylesheet" href="analysis.css" />
@@ -18,7 +18,7 @@
           <img src="mark.svg" alt="" width="35" height="35" />
           <h1>PitchLab</h1>
         </div>
-        <span class="tagline">Match simulator · 1.5</span>
+        <span class="tagline">Match simulator · 1.6</span>
         <div class="top-actions">
           <button class="top-button" id="squadOpen" aria-label="Squads" title="Choose the starting elevens">
             <i data-icon="shirt"></i><span>Squads</span>
@@ -230,6 +230,7 @@
             ><span id="keyShape"><i class="sample shape"></i>Team shape</span
             ><span id="keyTargets" hidden><i class="sample targets"></i>Role anchor</span
             ><span id="keyOptions"><i class="sample option"></i>Chosen action</span>
+            <span id="keyMovement" hidden>Shirt edge · Body · <i class="sample look-cue"></i>Look · <i class="sample travel-cue"></i>Travel</span>
           </div>
           <div class="key" id="runKey" hidden>
             <span>Attack</span><span>Support</span><span>Pass</span><span>Blocked</span>
@@ -394,6 +395,10 @@
               <div><small>From shape</small><b id="distance"></b></div>
               <div><small>To target</small><b id="toTarget"></b></div>
               <div><small>Speed</small><b id="velocity"></b></div>
+            </div>
+            <div class="movement-read" aria-label="Selected player movement">
+              <div><strong>Movement</strong><span id="movementMode"></span></div>
+              <p id="movementDirections"></p>
             </div>
             <div class="pair" id="rolePair">
               <div><span>In possession</span><strong id="attackingRole"></strong></div>

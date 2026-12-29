@@ -417,6 +417,7 @@
     const f = match.ball.flight;
     const clean = layers.mode === 'watch' && !layers.shape && !layers.options && !layers.targets;
     const frame = layers.mode === 'analysis' && !running;
+    $('keyMovement').hidden = !window.PitchLab.PitchView.showMovement(layers);
     $('keySelected').hidden = layers.mode !== 'analysis' && $('follow').checked;
     $('keyCarrier').hidden = !clean && !frame;
     $('keyCarrier').classList.toggle('frame-info', frame);
@@ -766,6 +767,20 @@
     meter('distance', dist(p, p.anchor), 'm');
     meter('toTarget', dist(p, p.target), 'm');
     meter('velocity', Math.hypot(p.vx, p.vy), 'm/s');
+    const movement = window.PitchLab.PitchView.movementInfo(p);
+    const relative = (angle) =>
+      angle == null
+        ? '—'
+        : Math.abs(angle) < 3
+          ? 'ahead'
+          : Math.abs(angle) >= 178
+            ? 'behind'
+            : Math.abs(angle) + '° ' + (angle > 0 ? 'right' : 'left');
+    show('movementMode', movement.mode.charAt(0).toUpperCase() + movement.mode.slice(1));
+    show(
+      'movementDirections',
+      'From body · Look ' + relative(movement.look) + ' · Travel ' + relative(movement.travel),
+    );
   }
   function update(force = false) {
     if (match.ended && running) changePlay(false);
@@ -1282,8 +1297,8 @@
     $('squadOpen').hidden = !clubs;
     document.querySelector('.tagline').textContent = match.forwardMovement
       ? 'Forward movement preview'
-      : 'Match simulator · 1.5';
-    document.title = 'PitchLab 1.5 — ' + match.teamNames.join(' vs ');
+      : 'Match simulator · 1.6';
+    document.title = 'PitchLab 1.6 — ' + match.teamNames.join(' vs ');
     match.teamNames.forEach((name, s) => ($('shapeTeam').options[s].textContent = name));
     $$('[data-club]').forEach((el) => (el.textContent = match.teamNames[el.dataset.club]));
     $$('[data-side]').forEach((el) => (el.title = 'Edit ' + match.teamNames[el.dataset.side] + ' tactics'));
@@ -3178,6 +3193,7 @@
       '<dl><dt>Match view</dt><dd>Press 1 for Watch, 2 for Tactical or 3 for Analysis. Watch follows the ball. Tactical shows the selected team’s shape, attacking runs and passes. Analysis opens the Inspector and adds a single-frame step. Layers customises each view separately.</dd>' +
         '<dt>Reading the pitch</dt><dd>Gold marks possession. A short line connects a displaced ball icon to its true contact point. The shadow marks a high ball’s ground position. A short arc shows which way each shirt faces. Shirts shrink in a challenge to keep the distance accurate.</dd>' +
         '<dt>Pick a player</dt><dd>Click a shirt or name to pin that player in green. Follow ball in the Inspector resumes tracking the carrier or passer. Contextual names also show the intended receiver and the closest opponent within 5.5 m.</dd>' +
+        '<dt>Movement</dt><dd>In Analysis with Options on, the shirt edge shows body facing, a cyan dashed diamond shows where the selected player looks, and a violet dot shows travel. Travel is hidden at very low speed. Inspector shows the movement mode and directions relative to the body.</dd>' +
         '<dt>Tactics</dt><dd>Choose a team, then open Roles &amp; instructions. Select any shirt and switch phases. Role locks appear in green. Apply saves your changes to this match.</dd><dt>Scenarios</dt><dd>Compare moves from fixed positions. Drag shirts before kick-off. Replay keeps your tactical changes. Return to match restores the earlier live game.</dd>' +
         '<dt>Shape and targets</dt><dd>Dashed lines join each formation line. Diamonds mark role anchors. With Targets on, the club match shows five lanes and highlights the selected player’s planned lane. A mint arrow shows a spacing adjustment from the original target. The Inspector gives the reason and live distance to the teammate. A gold dashed circle marks expected high contact.</dd>' +
         '<dt>Foot and aerial play</dt><dd>Open Foot &amp; skills to edit finishing, heading, jumping reach or goalkeeper attributes. In Stats → High balls, compare first contacts, keeper decisions and headed shots. With Targets on, the gold circle shows the arrival and the green line shows the keeper’s plan.</dd>' +

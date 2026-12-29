@@ -57,7 +57,7 @@ while (!m.ended) {
     s.missing += names.size - tags.length;
   }
 }
-console.log('PitchLab 1.5 • seed ' + seed + ' • 10 minutes • every third open-play tick');
+console.log('PitchLab 1.6 • seed ' + seed + ' • 10 minutes • every third open-play tick');
 for (const s of samples) {
   const median = (i) => {
     const values = s.duels.map((row) => row[i]).sort((a, b) => a - b);

@@ -21,7 +21,9 @@ test('the keeper keeps width available, then the inverted back moves as the ball
   assert.ok(wide(hart) > 23);
   assert.equal(hart.duty.action, 'Stay wide');
   assert.equal(hart.plan.type, 'shape');
-  m.advance(10);
+  // Check the first inward movement. A return pass can send Hart wide again.
+  while (m.t < 13 && !(hart.duty?.action === 'Step into midfield' && wide(hart) < 18 && hart.y < 57))
+    m.step();
   assert.equal(hart.duty.action, 'Step into midfield');
   assert.ok(wide(hart) < 18);
   assert.ok(hart.y < 57);

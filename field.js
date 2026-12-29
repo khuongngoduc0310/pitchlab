@@ -17,6 +17,20 @@
   // never on the engine objects or in the recorded match.
   const clamp = (x, lo, hi) => Math.max(lo, Math.min(x, hi));
   const mix = (a, b, t) => a + (b - a) * t;
+  const angleMix = (a, b, t) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * t;
+  const lookOf = (p) => (Number.isFinite(p.lookAngle) ? p.lookAngle : p.facing);
+  function movementInfo(p) {
+    const speed = Math.hypot(p.vx || 0, p.vy || 0);
+    const degrees = (a) => Math.round((Math.atan2(Math.sin(a), Math.cos(a)) * 180) / Math.PI);
+    return {
+      mode: p.motionMode || (speed > 0.15 ? 'moving' : 'idle'),
+      speed,
+      look: Number.isFinite(p.lookAngle) ? degrees(p.lookAngle - p.facing) : null,
+      travel: speed > 0.15 ? degrees(Math.atan2(p.vy, p.vx) - p.facing) : null,
+      turn: Number.isFinite(p.turnRate) ? p.turnRate : 0,
+    };
+  }
+  const showMovement = (layers) => layers.mode === 'analysis' && layers.options && !layers.defence;
   const shirtSize = (width) => clamp(width * 0.01345, 6.55, 15);
   const shirtFloor = (width) => {
     const base = shirtSize(width);
@@ -27,7 +41,7 @@
   const NUMBER_RADIUS = 4;
   const lift = 0.63;
   function makeMotion() {
-    const positions = new Float64Array(22 * 3);
+    const positions = new Float64Array(22 * 4);
     const trail = [];
     let previous = null;
     function clear() {
@@ -50,10 +64,11 @@
         trail.push({ x: b.x, y: b.y, z: b.z });
       }
       for (const p of m.active) {
-        const i = 3 * p.id;
+        const i = 4 * p.id;
         positions[i] = p.x;
         positions[i + 1] = p.y;
         positions[i + 2] = p.facing;
+        positions[i + 3] = lookOf(p);
       }
       previous = {
         match: m,
@@ -103,17 +118,18 @@
     const t = clamp(alpha, 0, 1);
     for (const p of m.active) {
       let { x, y, facing } = p;
+      let lookAngle = lookOf(p);
       if (previous && t < 1) {
         const a = previous.positions,
-          i = p.id * 3;
+          i = p.id * 4;
         if (Math.hypot(x - a[i], y - a[i + 1]) < 1) {
           x = mix(a[i], x, t);
           y = mix(a[i + 1], y, t);
-          const delta = facing - a[i + 2];
-          facing = a[i + 2] + Math.atan2(Math.sin(delta), Math.cos(delta)) * t;
+          facing = angleMix(a[i + 2], facing, t);
+          lookAngle = angleMix(a[i + 3], lookAngle, t);
         }
       }
-      const q = { p, x: (x + 5) * scale, y: (y + 4) * scale, facing, r };
+      const q = { p, x: (x + 5) * scale, y: (y + 4) * scale, facing, lookAngle, r };
       for (const other of active) {
         const dx = q.x - other.x,
           dy = q.y - other.y;
@@ -347,7 +363,7 @@
   }
 
   // Separate helpers also allow checking display geometry without a DOM.
-  api.PitchView = { makeMotion, project, contextNames, layoutNames, shirtSize, shirtFloor };
+  api.PitchView = { makeMotion, project, contextNames, layoutNames, shirtSize, shirtFloor, movementInfo, showMovement };
   function background(grass, width, height, scale) {
     grass.width = width;
     grass.height = height;
@@ -597,6 +613,37 @@
         g.fillStyle = '#ffda4e';
         g.fillRect(left + 1, top + 1, card * 0.78 - 2, card * 1.05 - 2);
       }
+    }
+    function movementCues(q) {
+      const { p, x, y, r, lookAngle } = q;
+      if (width < 220 || r < 4) return;
+      function cue(angle, end, color, diamond) {
+        g.save();
+        g.translate(x, y);
+        g.rotate(angle);
+        const start = r + 3;
+        g.lineCap = 'round';
+        if (diamond) g.setLineDash([2, 2]);
+        line(start, 0, end, 0, '#102725', 3.4);
+        line(start, 0, end, 0, color, 1.7);
+        g.setLineDash([]);
+        if (diamond) {
+          g.beginPath();
+          g.moveTo(end - 2.7, 0);
+          g.lineTo(end, -2.7);
+          g.lineTo(end + 2.7, 0);
+          g.lineTo(end, 2.7);
+          g.closePath();
+          g.fillStyle = color;
+          g.fill();
+        } else {
+          ellipse(end, 0, 2.6, '#102725');
+          ellipse(end, 0, 1.7, color);
+        }
+        g.restore();
+      }
+      if (Number.isFinite(p.lookAngle)) cue(lookAngle, r + 9, '#64e7f3', true);
+      if (Math.hypot(p.vx || 0, p.vy || 0) > 0.15) cue(Math.atan2(p.vy, p.vx), r + 17, '#d8afff', false);
     }
     function playerNumber(q) {
       const { p, x, y, r } = q;
@@ -1035,6 +1082,7 @@
         const selected = q.p === p && !layers.defence && (layers.pinned || layers.mode === 'analysis');
         rings(q, q.p === m.owner, selected);
       }
+      if (showMovement(layers) && scene.byId[p.id]?.p === p) movementCues(scene.byId[p.id]);
       const reserved = [];
       drawUnit(m, layers, true, reserved);
       drawLabels(m, p, layers, reserved);

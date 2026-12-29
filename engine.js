@@ -277,16 +277,163 @@
   function bodyNote(action) {
     return action.foot + ' foot' + (action.weak ? ' (weaker)' : '') + ' · ' + action.angle + '° turn';
   }
-  function facePlay(p, ball, owns) {
+  function resetMotion(p, facing = p.facing) {
+    p.vx = p.vy = p.turnRate = 0;
+    p.plantTime = 0;
+    p.facing = p.lookAngle = facing;
+    p.motionMode = 'set';
+    p.setForRestart = false;
+  }
+  function setKicker(p) {
+    const aim = Math.atan2(p.target.y - p.y, p.target.x - p.x);
+    resetMotion(p, aim);
+    p.setForRestart = true;
+  }
+  function brakingPower(p) {
+    return (5.2 + p.agility * 0.14 + p.balance * 0.095) * (0.73 + 0.27 * p.energy);
+  }
+  function turnSpeed(p) {
+    return (2.15 + 0.18 * p.agility + 0.045 * p.balance) * (0.72 + 0.28 * p.energy);
+  }
+  // Stop the shoulders at the requested angle without a fast change of spin.
+  // Speed limits both the rate of rotation and how far the torso can lead a run.
+  function turnBody(p, aim, speed) {
+    const fatigue = 0.72 + 0.28 * p.energy;
+    const rate = turnSpeed(p) * (1 - 0.55 * Math.min(1, speed / 8));
+    const acceleration = (16 + p.agility + 0.6 * p.balance) * fatigue;
+    let angle = wrapAngle(aim - p.facing);
+    if (Math.abs(angle) > 3 && angle * p.turnRate < 0) angle -= Math.sign(angle) * 2 * Math.PI;
+    const step = acceleration * STEP;
+    const stop = Math.sqrt(2 * acceleration * Math.abs(angle) + step * step * 0.25) - step * 0.5;
+    const wanted = Math.sign(angle) * Math.min(rate, stop);
+    const spin = p.turnRate + clamp(wanted - p.turnRate, -step, step);
+    p.turnRate = Math.abs(spin * STEP) >= Math.abs(angle) && spin * angle >= 0 ? angle / STEP : spin;
+    p.facing = wrapAngle(p.facing + p.turnRate * STEP);
+  }
+  function glance(p, aim) {
+    const previous = wrapAngle(p.lookAngle - p.facing);
+    let offset = wrapAngle(aim - p.facing);
+    // Keep the same shoulder when the ball is crossing directly behind the runner.
+    if (Math.abs(offset) > 2.85 && offset * previous < 0) offset = -offset;
+    const limit = 1.48;
+    const step = 8.5 * STEP;
+    const move = clamp(clamp(offset, -limit, limit) - previous, -step, step);
+    p.lookAngle = wrapAngle(p.facing + clamp(previous + move, -limit, limit));
+  }
+  // A kick target describes the intended ball flight. Follow the existing
+  // stride when open and plant for a ball played back across the run.
+  function releaseStride(p, dx, dy, d) {
+    const speed = Math.hypot(p.vx, p.vy);
+    if (speed < 0.01 || d < 0.1) return 0;
+    const stride = (p.vx * dx + p.vy * dy) / (speed * d);
+    const shoulders = (Math.cos(p.facing) * dx + Math.sin(p.facing) * dy) / d;
+    const alignment = Math.min(stride, shoulders);
+    const close = clamp((0.83 - alignment) / 1.1, 0, 1);
+    // Keep room to play a short ball even if the receiver is very close.
+    const stop = (speed * speed) / (2 * Math.max(0.1, d - 1.5));
+    return Math.max(0, 1 - (Math.max(stop, 1.6 + 8.1 * close) * STEP) / speed);
+  }
+  function kickSetup(p, body) {
+    const speed = Math.hypot(p.vx, p.vy);
+    const aim = Math.atan2(p.target.y - p.y, p.target.x - p.x);
+    const closed = clamp((0.5 - Math.cos(aim - Math.atan2(p.vy, p.vx))) / 1.25, 0, 1);
+    const plant = (Math.max(0, speed - 1.5) * closed) / brakingPower(p);
+    const rotation = (Math.max(0, body.angle - 65) * Math.PI) / (180 * turnSpeed(p));
+    return plant + rotation;
+  }
+  function outfieldMotion(p, ball, owns, liningUp, top, vx, vy) {
+    const speed = Math.hypot(p.vx, p.vy);
+    const wanted = Math.hypot(vx, vy);
+    const stride = speed > 0.05 ? Math.atan2(p.vy, p.vx) : p.facing;
+    const path = wanted > 0.05 ? Math.atan2(vy, vx) : stride;
+    const target = owns ? p.target : ball;
+    const dx = target.x - p.x,
+      dy = target.y - p.y;
+    const distance2 = dx * dx + dy * dy;
+    const play = distance2 < 0.02 ? p.facing : Math.atan2(dy, dx);
+    const receiving = !owns && ball.flight?.to === p.id;
+    const jockey = !owns && p.plan?.mode === 'jockey' && distance2 < 36;
+    const shield = owns && p.plan?.shield && p.plan.type === 'hold';
+    const tracking = jockey || (!owns && wanted < 2.25 && speed < 3);
+    const attention = owns || receiving || tracking || distance2 < 196 ? play : path;
+    let aim = path;
+    if (liningUp || shield || tracking || wanted < 0.12) aim = play;
+    else if (receiving || (!owns && distance2 < 64)) {
+      // Open up to the incoming pass while keeping a running stride.
+      const open = receiving ? 0.72 : 0.3;
+      aim = wrapAngle(path + clamp(wrapAngle(play - path), -open, open));
+    }
+    const lead = 0.3 + 2.85 * clamp((5.8 - speed) / 4.4, 0, 1) ** 2;
+    const turn = wrapAngle(aim - stride);
+    turnBody(p, wrapAngle(stride + clamp(turn, -lead, lead)), speed);
+    glance(p, attention);
+
+    const alignment = Math.cos(path - p.facing);
+    const relative = Math.cos(path - stride);
+    const reverse = wanted > 0.12 && relative < -0.72 && speed > 1.5;
+    // A sprint U-turn loads the outside leg. Transfer weight at the stop,
+    // and abandon the plant if the run straightens while still braking.
+    if (reverse && speed > 4.5 && !tracking) {
+      p.plantTime = 0.25 - (p.balance + p.agility) * 0.003 + (1 - p.energy) * 0.06;
+    } else if (p.plantTime > 0 && speed > 0.5 && (relative > -0.45 || wanted < 0.12)) {
+      p.plantTime = 0;
+    }
+    const pivot =
+      p.plantTime > 0 || (!tracking && !shield && speed <= 1.5 && Math.abs(wrapAngle(aim - p.facing)) > 1.56);
+    if (p.plantTime > 0 && speed <= 0.5) p.plantTime = Math.max(0, p.plantTime - STEP);
+    // Forward, diagonal, shuffling and backwards steps share a continuous
+    // speed curve. Limit the request, never clip existing sideways momentum.
+    const fraction = alignment >= 0 ? 0.65 + 0.35 * alignment : 0.65 + 0.21 * alignment;
+    const cap = top * (shield ? 0.25 : jockey ? Math.min(0.72, fraction) : fraction);
+    const scale = reverse || pivot ? 0 : wanted > cap ? cap / wanted : 1;
+    const ax = vx * scale - p.vx,
+      ay = vy * scale - p.vy;
+    const change = Math.hypot(ax, ay);
+    const braking =
+      speed > 0.05 && change > 0.01 ? clamp(-(ax * p.vx + ay * p.vy) / (change * speed), 0, 1) : 0;
+    const energy = 0.73 + 0.27 * p.energy;
+    const drive = (2.9 + p.acceleration * 0.21) * (0.89 + p.balance * 0.007) * fraction;
+    const step = lerp(drive * energy, brakingPower(p), braking * braking) * STEP;
+    const amount = change > step ? step / change : 1;
+    p.vx += ax * amount;
+    p.vy += ay * amount;
+    const actual = Math.hypot(p.vx, p.vy);
+    const facing = actual < 0.15 ? 1 : Math.cos(Math.atan2(p.vy, p.vx) - p.facing);
+    if (reverse || (speed > 2 && braking > 0.8 && change > 0.2)) p.motionMode = 'brake';
+    else if (pivot || (actual < 0.15 && Math.abs(p.turnRate) > 0.6)) p.motionMode = 'pivot';
+    else if (shield) p.motionMode = 'shield';
+    else if (jockey) p.motionMode = 'jockey';
+    else if (actual < 0.15) p.motionMode = 'idle';
+    else if (facing < -0.52) p.motionMode = 'backpedal';
+    else if (facing < 0.44) p.motionMode = 'lateral';
+    else p.motionMode = facing < 0.88 ? 'diagonal' : 'forward';
+  }
+  // Keep the goalkeeper's existing read, reach and dive response independent
+  // of outfield stride limits.
+  function keeperMotion(p, ball, owns, reacting, vx, vy) {
     const speed2 = p.vx * p.vx + p.vy * p.vy;
-    const receiving = ball.flight?.to === p.id;
-    const look = owns ? p.target : receiving || speed2 < 2.25 || dist(p, ball) < 5 ? ball : null;
+    const look = owns
+      ? p.target
+      : ball.flight?.to === p.id || speed2 < 2.25 || dist(p, ball) < 5
+        ? ball
+        : null;
     const dx = look ? look.x - p.x : p.vx,
       dy = look ? look.y - p.y : p.vy;
-    if (dx * dx + dy * dy < 0.02) return;
     const rate = (2.35 + 0.19 * p.agility) * (1 - 0.38 * clamp(speed2 / 64, 0, 1)) * (0.78 + p.energy * 0.22);
-    const turn = wrapAngle(Math.atan2(dy, dx) - p.facing);
-    p.facing = wrapAngle(p.facing + clamp(turn, -rate * STEP, rate * STEP));
+    const turn = dx * dx + dy * dy < 0.02 ? 0 : wrapAngle(Math.atan2(dy, dx) - p.facing);
+    p.turnRate = clamp(turn / STEP, -rate, rate);
+    p.facing = wrapAngle(p.facing + p.turnRate * STEP);
+    p.lookAngle = p.facing;
+    p.motionMode = 'keeper';
+    const braking = vx * p.vx + vy * p.vy < speed2;
+    const acceleration = reacting
+      ? 14 + p.reflexes * 0.31
+      : braking
+        ? 5.6 + p.agility * 0.21
+        : 2.9 + p.acceleration * 0.21;
+    const change = Math.min(1, (acceleration * STEP) / (Math.hypot(vx - p.vx, vy - p.vy) || 1));
+    p.vx = lerp(p.vx, vx, change);
+    p.vy = lerp(p.vy, vy, change);
   }
   function labProfile(s, n) {
     const values = BASE[n - 1].map((a, i) => a + (s ? ((n + i) % 3) - 1 : 0));
@@ -324,6 +471,11 @@
       n,
       ...profile,
       facing: s ? Math.PI : 0,
+      lookAngle: s ? Math.PI : 0,
+      turnRate: 0,
+      plantTime: 0,
+      motionMode: 'set',
+      setForRestart: false,
       x: 0,
       y: 0,
       vx: 0,
@@ -736,6 +888,7 @@
       });
       for (const p of this.players) {
         const [x, y] = this.positions[p.id];
+        resetMotion(p, p.s ? Math.PI : 0);
         Object.assign(p, { x, y, anchor: point(x, y), target: point(x, y) });
       }
       const owner = this.players[c.owner];
@@ -986,10 +1139,8 @@
           y = 34 + a.y;
         }
         const v = world(p.s, x, y);
+        resetMotion(p, p.s ? Math.PI : 0);
         Object.assign(p, v, {
-          facing: p.s ? Math.PI : 0,
-          vx: 0,
-          vy: 0,
           target: v,
           anchor: v,
           thinkAt: this.t,
@@ -1003,11 +1154,14 @@
       this.updateShape(true);
       for (const p of this.active) if (p !== start) this.offBall(p);
       this.onBall(start, true);
+      setKicker(start);
       start.readyAt = this.t + 1.05;
       this.event(this.teamNames[side] + ' kick off', side, 'start');
     }
     receive(p, flight, restart = false, immediate = false) {
       if (p.sentOff) return;
+      if (this.owner?.setForRestart) this.owner.setForRestart = false;
+      p.setForRestart = false;
       if (this.advantage && !restart) {
         const lost = p.s === this.advantage.side;
         Rules.settle(this, !lost);
@@ -1578,7 +1732,7 @@
           (kick && forward > 1)
         )
           continue;
-        const facing = ((q.x - p.x) * Math.cos(p.facing) + (q.y - p.y) * Math.sin(p.facing)) / d;
+        const facing = ((q.x - p.x) * Math.cos(p.lookAngle) + (q.y - p.y) * Math.sin(p.lookAngle)) / d;
         const reach =
           18 + p.vision * 1.3 + (g ? 20 : 3) - Math.max(0, -facing) * pressure * (20 - p.anticipation);
         if (d > reach || (q.n === 1 && a.x > 38)) continue;
@@ -1982,7 +2136,12 @@
         p.thinkAt = Infinity;
         p.readyAt = Math.max(p.readyAt, this.t + 0.13 + rng() * 0.18);
         if (picked.type === 'shot') p.readyAt = Math.min(p.readyAt, this.t + 0.46);
-        if (!kick && !restart && picked.body) p.readyAt += picked.body.delay;
+        if (!kick && !restart && picked.body) {
+          p.readyAt += picked.body.delay;
+          // Readiness and braking run concurrently. Schedule this once so
+          // a late change of stride cannot keep pushing the kick away.
+          if (!g) p.readyAt = Math.max(p.readyAt, this.t + kickSetup(p, picked.body));
+        }
       }
       if (scanRuns) Runs.picked(this, p, picked);
       this.history.unshift({
@@ -1999,10 +2158,10 @@
       const ball = this.ball,
         g = p.n === 1,
         kind = p.plan?.type;
+      if (p.setForRestart && p === this.owner) return;
       defensive.steer(this, p);
       const owns = p === this.owner,
-        liningUp = owns && kind !== 'carry' && kind !== 'hold';
-      facePlay(p, ball, owns);
+        liningUp = owns && (kind === 'pass' || kind === 'shot');
       const dx = p.target.x - p.x,
         dy = p.target.y - p.y,
         d = Math.hypot(dx, dy);
@@ -2024,7 +2183,7 @@
         (kind === 'mark' || kind === 'cover' || p.plan?.mode === 'block');
       const intensity = sprint
         ? 1
-        : liningUp
+        : liningUp && g
           ? 0.11
           : kind === 'hold'
             ? 0.23
@@ -2051,6 +2210,11 @@
       );
       let vx = (dx / Math.max(d, 0.01)) * desired,
         vy = (dy / Math.max(d, 0.01)) * desired;
+      if (liningUp && !g) {
+        const follow = releaseStride(p, dx, dy, d);
+        vx = p.vx * follow;
+        vy = p.vy * follow;
+      }
       for (const q of this.active) {
         if (q === p) continue;
         const x = p.x - q.x,
@@ -2069,15 +2233,8 @@
           vy += y * repel;
         }
       }
-      const braking = vx * p.vx + vy * p.vy < p.vx * p.vx + p.vy * p.vy;
-      const acceleration = reacting
-        ? 14 + p.reflexes * 0.31
-        : braking
-          ? 5.6 + p.agility * 0.21
-          : 2.9 + p.acceleration * 0.21;
-      const change = Math.min(1, (acceleration * STEP) / (Math.hypot(vx - p.vx, vy - p.vy) || 1));
-      p.vx = lerp(p.vx, vx, change);
-      p.vy = lerp(p.vy, vy, change);
+      if (g) keeperMotion(p, ball, owns, reacting, vx, vy);
+      else outfieldMotion(p, ball, owns, liningUp, top, vx, vy);
       const raw = Math.hypot(p.vx, p.vy);
       if (raw > top) {
         p.vx *= top / raw;
@@ -2106,17 +2263,23 @@
           if (Math.abs(dx) > 1 || Math.abs(dy) > 1) continue;
           const d = Math.hypot(dx, dy);
           if (d >= 1) continue;
-          const shift = (1 - d) / 2,
+          // The player on a dead-ball mark cannot be pushed off it.
+          const shift = (1 - d) / (p.setForRestart || q.setForRestart ? 1 : 2),
             x = d ? (dx * shift) / d : shift,
             y = d ? (dy * shift) / d : 0;
-          p.x = clamp(p.x + x, 0.5, W - 0.5);
-          p.y = clamp(p.y + y, 0.5, H - 0.5);
-          q.x = clamp(q.x - x, 0.5, W - 0.5);
-          q.y = clamp(q.y - y, 0.5, H - 0.5);
+          if (!p.setForRestart) {
+            p.x = clamp(p.x + x, 0.5, W - 0.5);
+            p.y = clamp(p.y + y, 0.5, H - 0.5);
+          }
+          if (!q.setForRestart) {
+            q.x = clamp(q.x - x, 0.5, W - 0.5);
+            q.y = clamp(q.y - y, 0.5, H - 0.5);
+          }
         }
       }
     }
     launch(p) {
+      p.setForRestart = false;
       const o = p.plan,
         b = this.ball,
         rng = this.physics;
@@ -2926,14 +3089,10 @@
       else this.event(name + ' · ' + this.teamNames[side], side, 'restart');
       Object.assign(this.ball, { owner: null, flight: null, vx: 0, vy: 0, z: 0 });
       Pieces.prepare(this, this.stop);
-      if (this.stop.piece) {
-        for (const p of this.active) p.vx = p.vy = 0;
-        return;
-      }
+      for (const p of this.active) resetMotion(p);
+      if (this.stop.piece) return;
       const start = local(side, this.stop);
       for (const p of this.active) {
-        p.vx = 0;
-        p.vy = 0;
         const attack = p.s === side,
           slot = this.slot(p, attack);
         const pos = local(p.s, this.stop);
@@ -2998,6 +3157,7 @@
         taker.pressUntil = this.t + 0.65;
         this.restartKick = a;
       } else this.onBall(taker, false, a.name);
+      setKicker(taker);
       taker.readyAt = this.t + 0.55;
     }
     step() {

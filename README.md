@@ -1,8 +1,14 @@
-# PitchLab 1.5
+# PitchLab 1.6
 
 PitchLab is an independent 11v11 football simulator. The default match is **Real Madrid vs Barcelona**, with both clubs using their own **4-2-3-1** tactics in and out of possession. Players still rotate, press and recover as play develops.
 
 Open **index.html** directly, or run `npm start` with Node and visit [the match](http://127.0.0.1:5226/). The default is two five-minute halves. The browser version works without Node.
+
+## Watch a turn
+
+Open [Analysis at seed 2071](http://127.0.0.1:5226/?seed=2071&view=analysis), select an off-ball runner, then press **Space** to pause. Use **Shift + →** to advance one tick. With **Options** enabled, the shirt edge shows body orientation, the cyan diamond shows gaze and the violet dot shows the direction of travel. The dot disappears below walking speed when the direction becomes unstable. The Inspector reports the angles relative to the chest.
+
+Outfield players can glance back while running, slow down into a turn and plant before reversing a sprint. Defenders can face the ball while shuffling or backpedalling. A player with open shoulders can keep moving through a pass or shot. Aiming back across a run takes longer. [The movement study](validation/movement-v16.md) compares two sets of 48 matches before and after phases 0 and 1. First touch, pass weight and finishing calibration remain future work.
 
 ## Live 2D views
 
@@ -40,7 +46,7 @@ Club matches use all three stages by default. Compare [v1.3 movement](http://127
 - A mint arrow runs from the original target to an adjusted one. **Inspector** shows the current lane, planned lane and actual distance to the teammate involved. Click that teammate’s name to follow them. Without an adjustment the readout shows the nearest outfield teammate.
 - The players retain their jobs. For example, when the striker and attacking midfielder want the same pocket, the striker can keep the last line occupied while the midfielder offers a different angle. A free defender can shift beside a teammate who is tracking a runner.
 
-Role spacing runs by default in club matches. [Use the old movement](http://127.0.0.1:5226/?spacing=0) for comparison. The separate [forward movement preview](http://127.0.0.1:5226/?support=1&lanes=1) also supports the guides. Fixed teaching scenarios and lab fixtures retain their previous movement. Read [the full-match comparison](validation/spacing-v13.md) for the assumptions, results and remaining limitations.
+Role spacing runs by default in club matches. [Disable role spacing](http://127.0.0.1:5226/?spacing=0) for comparison. The separate [forward movement preview](http://127.0.0.1:5226/?support=1&lanes=1) also supports the guides. Fixed teaching scenarios and lab fixtures retain their own positioning rules. All fixtures use the same outfield turning model. Read [the full-match comparison](validation/spacing-v13.md) for the assumptions, results and remaining limitations.
 
 ## Pick a team
 
@@ -81,7 +87,7 @@ Open a scene with seed 2071. Use **→** to step 0.3 seconds at a time or **Spac
 | --- | --- |
 | [Catch or punch](http://127.0.0.1:5226/?scenario=punch) | Eastport #1 Oscar Dale punches clear. Choose **Replay**, select Dale in the Inspector and open **Player attributes and instructions → Foot & skills**. Raise **Handling** from 3 to 15, apply and play again. Dale now catches the same corner. |
 | [Contested header](http://127.0.0.1:5226/?scenario=aerial) | Watch Silva cross and Ward compete with Vale. The keeper stays back. Open **Stats → High balls → Headed shots** to inspect the direction, release speed and contact quality. |
-| [Second ball](http://127.0.0.1:5226/?scenario=outlet) | Follow the cross from Reed. Vale moves to meet it, Fox covers and Laurent collects the headed clearance. |
+| [Second ball](http://127.0.0.1:5226/?scenario=outlet) | Move Eastport #4 Vale from (91, 29) to (89, 28) before starting. Fox heads Silva’s cross clear and the players compete for the loose ball. |
 | [Shoot or pass](http://127.0.0.1:5226/?scenario=opening) | Ward finds Brooks while Vale screens the goal. Drag Eastport #4 Vale behind Ward and away from the lane before pressing Play. Compare Ward’s shot and pass choices in Inspector. |
 
 **Stats → High balls** shows who challenged, where the keeper planned to go and where the ball was actually met. Try a [full match with keeper decisions](http://127.0.0.1:5226/?minutes=90&seed=2071&speed=max&map=keeper), a [header review](http://127.0.0.1:5226/?minutes=90&seed=2071&speed=max&map=headers) or a [shot map](http://127.0.0.1:5226/?minutes=90&seed=2071&speed=max&map=shots). These links open the report at full-time. See the [1.0 validation report](validation/finishing-v10.md) for the comparison with 0.9 and the new test seeds.
@@ -131,7 +137,7 @@ Each link opens a paused scene with seed 2071. Press **Space** to play, or **Rig
 | Scene | What to watch |
 | --- | --- |
 | [Trade places on the right](http://127.0.0.1:5226/?scenario=exchange) | Watch #8 Brooks wait for #7 Silva to move inside. After five steps, Brooks can go around him with #6 Costa covering. Drag a defender into the outside lane before the first step to block the exchange. |
-| [Prepare the counter](http://127.0.0.1:5226/?scenario=outlet) | Follow Eastport #7 Cruz while Northbridge attack. Laurent recovers the second ball and looks up for Cruz. After 13 seconds, open **Stats → Pass map**, select Eastport and set **Show** to **Outlet passes**. |
+| [Prepare the counter](http://127.0.0.1:5226/?scenario=outlet) | Follow Eastport #7 Cruz while Northbridge attack. Mori intercepts Ward’s cutback and finds Cruz. After 13 seconds, open **Stats → Pass map**, select Eastport and set **Show** to **Outlet passes**. |
 | [Contest a floated cross](http://127.0.0.1:5226/?scenario=aerial) | After ten steps open **Stats → High balls** and expand Ward’s header. Replay with a low cross, a different preferred foot for Silva or a lower jumping reach for Ward. |
 | [Play to the target forward](http://127.0.0.1:5226/?scenario=knockdown) | Rhodes plays over the press. Watch #9 Ward meet the ball and #8 Brooks come underneath. The pass map records both the lofted pass and the headed layoff. |
 
@@ -262,7 +268,8 @@ Replay records player positions, facing, cards, ball movement and who sent each 
 - **runs.js** coordinates off-ball movement, the timing of passes, combinations and box assignments. `npm run check:attack` measures 24 full club matches. `npm run study:attack` reproduces the 72 paired matches and both intermediate stages on the first 48 seeds.
 - **replay.js** records a rolling 12-second visual buffer and builds interpolated snapshot views for the replay player. It never mutates or advances a match.
 - Run `npm run check:graphics` to compare projected positions to the engine at 744 and 353 px. The script also compares the old shirt layout and checks label placement using estimated font metrics. Pass a seed with `npm run check:graphics -- 2085`.
-- Run `npm test` for all sixteen suites. `npm run benchmark:finishing` prints the 156-match comparison without changing saved samples. `npm run benchmark:pieces` runs the earlier 108-fixture schedule with the current engine. `npm run check:restarts` replays 48 lab matches and counts shots from restarts and their follow-ups.
+- Run `npm run check:movement` for isolated turning, gaze and jockey trials. `npm run check:realism -- --start 2071 --count 1` prints JSON for a full club match. See the [measurement definitions and results](validation/movement-v16.md).
+- Run `npm test` for all eighteen suites. `npm run benchmark:finishing` prints the 156-match comparison without changing saved samples. `npm run benchmark:pieces` runs the earlier 108-fixture schedule with the current engine. `npm run check:restarts` replays 48 lab matches and counts shots from restarts and their follow-ups.
 - `npm run benchmark:planning` runs the 84-match comparison. `npm run check:familiarity` repeats the 12 swapped fixtures with and without differences in positional familiarity.
 - `npm run check:execution` compares high and low crosses. `npm run benchmark:execution` adds 12 specialist fixtures to the 60-match role check.
 - `npm run check:roles` compares the role examples and two matched full fixtures. `npm run benchmark:roles` runs the 60-match check. `npm run benchmark:realism` runs twelve matches. `npm run study` writes the larger study to separate 1.1 files. The [tactical](validation/tactics.md) and [defensive](validation/defence.md) studies document earlier versions. Node 26 was used for testing.

@@ -108,7 +108,8 @@ test('the back-three scenario shows a real shift and release during uninterrupte
   assert.equal(m.rest.status, 'Forming');
   assert.equal(m.players[2].duty.canRun, false);
   const start = positions(m);
-  m.advance(4);
+  // Rhodes has the ball at the start. His lateral shift follows his release.
+  m.advance(5);
   assert.equal(m.rest.shape, '3–2');
   assert.ok(m.rest.released.includes(2));
   assert.ok(m.players[1].y < start[1][1] - 5);
@@ -243,19 +244,35 @@ test('both inverted wing-backs can step into separate midfield lanes beside the 
   assert.equal(m.rest.released.length, 0);
 });
 
-test('the first natural loss activates recovery and a counterpress keeps priority', () => {
-  for (const scenario of ['backthree', 'wingbacks']) {
-    const m = scene(scenario);
+test('the same natural loss activates recovery and a counterpress keeps priority', () => {
+  let firstLoss;
+  for (const [scenario, counter] of [
+    ['backthree', false],
+    ['backthree', true],
+    ['wingbacks', false],
+  ]) {
+    const m = scene(scenario, counter ? { teams: [{ transition: 'Counterpress' }] } : {});
     while (m.transition?.rotation?.s !== 0 && m.t < 70) m.step();
     const loss = view(m);
     assert.equal(loss?.status, 'Recovering');
     assert.equal(loss.s, 0);
     assert.ok(loss.flanks.length > 0);
-    assert.equal(m.defence.counter, scenario === 'wingbacks');
-    if (m.defence.counter) assert.ok(!m.squads[0].some((p) => p.assignment?.flank));
-    else {
+    assert.equal(m.defence.counter, counter);
+    assert.ok(m.transition.recover.includes(2));
+    if (counter) {
+      assert.deepEqual([m.t, m.owner.id, loss.flanks], firstLoss);
+      assert.ok(!m.squads[0].some((p) => p.assignment?.flank));
       assert.equal(m.players[2].assignment.task, 'recover');
+      assert.equal(m.players[10].assignment.task, 'press');
+    } else if (scenario === 'backthree') {
+      firstLoss = [m.t, m.owner.id, loss.flanks];
+      assert.equal(m.players[2].assignment.task, 'press');
+      assert.equal(m.players[4].assignment.task, 'recover');
       assert.equal(m.players[4].assignment.flank, -1);
+    } else {
+      assert.equal(loss.flanks.length, 2);
+      assert.equal(m.players[2].assignment.task, 'recover');
+      assert.equal(m.players[3].assignment.flank, 1);
     }
     const t = m.transition.expires;
     while (m.t < t) m.step();

@@ -2118,7 +2118,9 @@
           10: [74, 11],
           12: [87, 16],
           13: [78, 54],
-          14: [89, 28],
+          // Start Vale a couple of metres deeper so the counter drill can
+          // develop through the cutback before Eastport look for Cruz.
+          14: [91, 29],
           15: [88, 40],
           16: [78, 36],
           17: [57, 11],
