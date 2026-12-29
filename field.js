@@ -18,6 +18,13 @@
   const clamp = (x, lo, hi) => Math.max(lo, Math.min(x, hi));
   const mix = (a, b, t) => a + (b - a) * t;
   const shirtSize = (width) => clamp(width * 0.01345, 6.55, 15);
+  const shirtFloor = (width) => {
+    const base = shirtSize(width);
+    const scale = width / 115;
+    return Math.max(1.85, Math.min(base * 0.52, scale * 0.8));
+  };
+  const COMPACT_RADIUS = 8;
+  const NUMBER_RADIUS = 4;
   const lift = 0.63;
   function makeMotion() {
     const positions = new Float64Array(22 * 3);
@@ -89,7 +96,8 @@
   // its true centre. Hit tests, team links and arrows all use that same centre.
   function project(m, width, previous = null, alpha = 1) {
     const scale = width / 115,
-      r = shirtSize(width);
+      r = shirtSize(width),
+      floor = shirtFloor(width);
     const byId = [],
       active = [];
     const t = clamp(alpha, 0, 1);
@@ -110,7 +118,7 @@
         const dx = q.x - other.x,
           dy = q.y - other.y;
         if (Math.abs(dx) > 2.2 * r || Math.abs(dy) > 2.2 * r) continue;
-        const cap = Math.max(1.85, Math.sqrt(dx * dx + dy * dy) * 0.47);
+        const cap = Math.max(floor, Math.sqrt(dx * dx + dy * dy) * 0.47);
         q.r = Math.min(q.r, cap);
         other.r = Math.min(other.r, cap);
       }
@@ -227,6 +235,16 @@
           }
         }
       add(nearest, 'opponent');
+      if (layers.names === 'auto') {
+        const near = scene.active
+          .filter((q) => q.p !== owner.p && dist(q.p, owner.p) <= 5.5)
+          .sort((a, b) => dist(a.p, owner.p) - dist(b.p, owner.p));
+        if (near.length >= 2) {
+          const mates = near.filter((q) => q.p.s === owner.p.s).slice(0, 2);
+          const rivals = near.filter((q) => q.p.s !== owner.p.s).slice(0, 2);
+          for (const q of [...mates, ...rivals]) add(q.p.id, 'other');
+        }
+      }
     }
     if (m.stop || m.restartKick) add((m.stop || m.restartKick).taker, 'taker');
     if (layers.names === 'all') for (const q of scene.active) add(q.p.id, 'other');
@@ -235,6 +253,7 @@
 
   const rect = (x, y, w, h, pad = 0) => ({ x: x - pad, y: y - pad, w: w + 2 * pad, h: h + 2 * pad });
   const overlaps = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+  const PRIORITY_ROLES = new Set(['owner', 'focus', 'receiver', 'passer', 'opponent', 'taker']);
   function layoutNames(scene, names, measure, slots = new Map(), reserved = []) {
     const { active, byId, ball, width, height } = scene;
     const blocked = active.map((q) => rect(q.x - q.r, q.y - q.r, 2 * q.r, 2 * q.r, q.p.yellows ? 5 : 2));
@@ -243,66 +262,92 @@
       rect(ball.iconX - ball.r, ball.iconY - ball.r, ball.r * 2, ball.r * 2, 4),
       rect(ball.x - 2, ball.y - 2, 4, 4, 2),
     );
+    const fits = (b) =>
+      b &&
+      b.x >= 1 &&
+      b.y >= 1 &&
+      b.x + b.w < width &&
+      b.y + b.h < height &&
+      !blocked.some((c) => overlaps(b, c));
+    const choose = (id, candidates) => {
+      const previous = slots.get(id);
+      if (previous != null) {
+        const kept = candidates.find((c) => c.slot === previous);
+        if (kept && fits(kept.b)) return { ...kept.b, slot: kept.slot, text: kept.text };
+      }
+      const found = candidates.find((c) => fits(c.b));
+      return found ? { ...found.b, slot: found.slot, text: found.text } : null;
+    };
+    function candidatesFor(x, y, r, role, text) {
+      const { w, h } = measure(text);
+      const gap = r + 6;
+      const mid = clamp(x - w / 2, 2, width - w - 2);
+      const out = [];
+      const push = (slot, b) => out.push({ slot, b, text });
+      push(0, rect(mid, y + gap, w, h));
+      push(1, rect(mid, y - gap - h, w, h));
+      push(2, rect(x + gap, y - h / 2, w, h));
+      push(3, rect(x - gap - w, y - h / 2, w, h));
+      if (role === 'other') return out;
+      let slot = 4;
+      for (const side of [-1, 1]) {
+        const left = clamp(mid + side * w * 0.4, 2, width - w - 2);
+        push(slot++, rect(left, y + gap, w, h));
+        push(slot++, rect(left, y - gap - h, w, h));
+        const edge = side < 0 ? x - gap - w : x + gap;
+        push(slot++, rect(edge, y - h - 4, w, h));
+        push(slot++, rect(edge, y + 4, w, h));
+      }
+      const offsets = PRIORITY_ROLES.has(role) ? [9, 18, 27, 36, 48, 60, 72] : [9, 18, 27, 36];
+      for (const extra of offsets) {
+        for (const sign of [-1, 1]) {
+          const top = sign < 0 ? y - gap - extra - h : y + gap + extra;
+          for (const shift of [0, -0.3, 0.3, -0.6, 0.6])
+            push(slot++, rect(clamp(mid + shift * w, 2, width - w - 2), top, w, h));
+          const left = sign < 0 ? x - gap - extra - w : x + gap + extra;
+          for (const dy of [0, -1, 1, -2, 2])
+            push(slot++, rect(left, y - h / 2 + dy * (h + 2), w, h));
+        }
+      }
+      if (PRIORITY_ROLES.has(role)) {
+        const x0 = clamp(x - w / 2, 4, width - w - 4);
+        const y0 = clamp(y - h / 2, 4, height - h - 4);
+        const edges = [
+          rect(4, y0, w, h),
+          rect(width - w - 4, y0, w, h),
+          rect(x0, 4, w, h),
+          rect(x0, height - h - 4, w, h),
+        ].sort(
+          (a, b) =>
+            Math.hypot(a.x + a.w / 2 - x, a.y + a.h / 2 - y) -
+            Math.hypot(b.x + b.w / 2 - x, b.y + b.h / 2 - y),
+        );
+        edges.forEach((b, i) => push(200 + i, b));
+      }
+      return out;
+    }
     const tags = [];
     for (const [id, role] of names) {
-      const { p, x, y, r } = byId[id];
-      const name = (r < 6 ? p.n + '  ' : '') + p.last;
-      const fits = (b) =>
-        b &&
-        b.x >= 1 &&
-        b.y >= 1 &&
-        b.x + b.w < width &&
-        b.y + b.h < height &&
-        !blocked.some((c) => overlaps(b, c));
-      const place = (text) => {
-        const { w, h } = measure(text),
-          mid = clamp(x - w / 2, 2, width - w - 2),
-          gap = r + 6;
-        const choices = [
-          rect(mid, y + gap, w, h),
-          rect(mid, y - gap - h, w, h),
-          rect(x + gap, y - h / 2, w, h),
-          rect(x - gap - w, y - h / 2, w, h),
-        ];
-        if (role !== 'other') {
-          for (const side of [-1, 1]) {
-            const left = clamp(mid + side * w * 0.4, 2, width - w - 2);
-            choices.push(rect(left, y + gap, w, h), rect(left, y - gap - h, w, h));
-            const edge = side < 0 ? x - gap - w : x + gap;
-            choices.push(rect(edge, y - h - 4, w, h), rect(edge, y + 4, w, h));
-          }
-        }
-        const old = slots.get(id);
-        let slot = fits(choices[old]) ? old : choices.findIndex(fits);
-        if (slot >= 0) return { ...choices[slot], slot, id, role, text };
-        if (role === 'other') return null;
-        // Probe the gaps between shirts just beyond a crowded challenge.
-        for (const extra of [9, 18, 27, 36]) {
-          for (const sign of [-1, 1]) {
-            const top = sign < 0 ? y - gap - extra - h : y + gap + extra;
-            for (const shift of [0, -0.3, 0.3, -0.6, 0.6]) {
-              const b = rect(clamp(mid + shift * w, 2, width - w - 2), top, w, h);
-              if (fits(b)) return { ...b, slot: 12, id, role, text };
-            }
-            const left = sign < 0 ? x - gap - extra - w : x + gap + extra;
-            for (const dy of [0, -1, 1, -2, 2]) {
-              const b = rect(left, y - h / 2 + dy * (h + 2), w, h);
-              if (fits(b)) return { ...b, slot: 13, id, role, text };
-            }
-          }
-        }
-        return null;
-      };
-      const b = place(name) || (role !== 'other' && place('#' + p.n));
+      const q = byId[id];
+      if (!q) continue;
+      const { p, x, y, r } = q;
+      const fullName = (r < NUMBER_RADIUS ? p.n + '  ' : '') + p.last;
+      let b = choose(id, candidatesFor(x, y, r, role, fullName));
+      if (!b && role !== 'other')
+        b = choose(id, candidatesFor(x, y, r, role, '#' + p.n));
       if (!b) continue;
-      tags.push(b);
+      tags.push({
+        ...b,
+        id,
+        role,
+      });
       blocked.push(rect(b.x, b.y, b.w, b.h, 2));
     }
     return tags;
   }
 
   // Separate helpers also allow checking display geometry without a DOM.
-  api.PitchView = { makeMotion, project, contextNames, layoutNames };
+  api.PitchView = { makeMotion, project, contextNames, layoutNames, shirtSize, shirtFloor };
   function background(grass, width, height, scale) {
     grass.width = width;
     grass.height = height;
@@ -498,13 +543,14 @@
     function rings(q, owner, selected) {
       const { x, y, r, p } = q;
       if (owner || selected || p.id === hover) {
-        const pad = r < 6 ? 1.5 : 3.1;
+        const compact = r < COMPACT_RADIUS;
+        const pad = compact ? Math.max(2, r * 0.27) : 3.1;
         const color = owner ? '#ffe071' : selected ? accent : '#ffffff';
-        ellipse(x, y, r + pad, '#1027258c', r < 6 ? 2 : 3.9);
-        ellipse(x, y, r + pad, color, r < 6 ? 1.25 : 1.9);
+        ellipse(x, y, r + pad, '#1027258c', compact ? 2.4 : 3.9);
+        ellipse(x, y, r + pad, color, compact ? 1.5 : 1.9);
       }
     }
-    function player(q, owner) {
+    function playerDisc(q, owner) {
       const { p, x, y, r, facing } = q;
       const keeper = p.n === 1;
       const kit = keeper
@@ -515,41 +561,58 @@
       const striped = p.playerId && p.s && !keeper;
       const homeWhite = p.playerId && !p.s && !keeper;
       ellipse(x, y + r * 0.23, r + 0.7, '#08241f75');
-      const jersey = striped
-        ? g.createLinearGradient(x - r, y, x + r, y)
-        : g.createLinearGradient(x, y - r, x, y + r);
-      jersey.addColorStop(0, kit[0]);
-      if (striped) {
-        jersey.addColorStop(0.29, kit[0]);
-        jersey.addColorStop(0.3, kit[1]);
-        jersey.addColorStop(0.7, kit[1]);
-        jersey.addColorStop(0.71, kit[2]);
-      } else jersey.addColorStop(0.58, kit[1]);
-      jersey.addColorStop(1, kit[2]);
-      ellipse(x, y, r, jersey);
-      ellipse(x, y, r, '#102a32', r < 5 ? 0.8 : 1.15);
-      if (r > 4.8) {
-        if (!homeWhite) ellipse(x, y, r - 0.65, '#f4fcff82', 0.9);
-        g.beginPath();
-        g.arc(x, y, r - 0.1, facing - 0.55, facing + 0.55);
-        g.strokeStyle = owner ? '#ffae3d' : homeWhite ? '#50798c' : striped ? '#ffadbb' : '#d5f3ff';
-        g.lineWidth = clamp(r * 0.205, 1.4, 2.6);
-        g.stroke();
-      }
-      if (r >= 6) {
-        g.fillStyle = homeWhite ? '#102d48' : '#ffffff';
-        g.textAlign = 'center';
-        g.textBaseline = 'middle';
-        g.font = '780 ' + Math.max(8, Math.round(r * 1.04)) + 'px Inter, sans-serif';
-        g.fillText(p.n, x, y + 0.4, 1.7 * r);
+      if (r < COMPACT_RADIUS) {
+        ellipse(x, y, r, kit[1]);
+        ellipse(x, y, r, '#102a32', Math.max(1, r * 0.16));
+      } else {
+        const jersey = striped
+          ? g.createLinearGradient(x - r, y, x + r, y)
+          : g.createLinearGradient(x, y - r, x, y + r);
+        jersey.addColorStop(0, kit[0]);
+        if (striped) {
+          jersey.addColorStop(0.29, kit[0]);
+          jersey.addColorStop(0.3, kit[1]);
+          jersey.addColorStop(0.7, kit[1]);
+          jersey.addColorStop(0.71, kit[2]);
+        } else jersey.addColorStop(0.58, kit[1]);
+        jersey.addColorStop(1, kit[2]);
+        ellipse(x, y, r, jersey);
+        ellipse(x, y, r, '#102a32', 1.15);
+        if (r > 4.8) {
+          if (!homeWhite) ellipse(x, y, r - 0.65, '#f4fcff82', 0.9);
+          g.beginPath();
+          g.arc(x, y, r - 0.1, facing - 0.55, facing + 0.55);
+          g.strokeStyle = owner ? '#ffae3d' : homeWhite ? '#50798c' : striped ? '#ffadbb' : '#d5f3ff';
+          g.lineWidth = clamp(r * 0.205, 1.4, 2.6);
+          g.stroke();
+        }
       }
       if (p.yellows) {
-        const card = Math.max(6, r);
+        const compact = r < COMPACT_RADIUS;
+        const card = compact ? Math.max(5, r * 0.62) : Math.max(6, r);
+        const left = x + r * 0.46;
+        const top = y - r - (compact ? card * 0.3 : 0.34 * card);
         g.fillStyle = '#241e11';
-        g.fillRect(x + r * 0.46, y - r - 0.34 * card, card * 0.78, card * 1.05);
+        g.fillRect(left, top, card * 0.78, card * 1.05);
         g.fillStyle = '#ffda4e';
-        g.fillRect(x + r * 0.46 + 1, y - r - 0.34 * card + 1, card * 0.78 - 2, card * 1.05 - 2);
+        g.fillRect(left + 1, top + 1, card * 0.78 - 2, card * 1.05 - 2);
       }
+    }
+    function playerNumber(q) {
+      const { p, x, y, r } = q;
+      if (r < NUMBER_RADIUS) return;
+      const keeper = p.n === 1;
+      const homeWhite = p.playerId && !p.s && !keeper;
+      const font = Math.max(6, Math.min(15, Math.round(r * 1.04)));
+      const maxWidth = Math.max(6, r * 1.65);
+      g.font = '780 ' + font + 'px Inter, sans-serif';
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.lineWidth = Math.max(1.1, r * 0.14);
+      g.strokeStyle = homeWhite ? '#f8fbff' : '#0b202b';
+      g.strokeText(String(p.n), x, y + 0.4, maxWidth);
+      g.fillStyle = homeWhite ? '#102d48' : '#ffffff';
+      g.fillText(String(p.n), x, y + 0.4, maxWidth);
     }
     function drawLabels(m, p, layers, reserved) {
       const font = clamp(Math.round(width * 0.0154), width < 490 ? 10 : 11, 13);
@@ -571,7 +634,7 @@
         const frac = (q.r + 1.5) / delta;
         const owner = role === 'owner',
           selected = role === 'focus';
-        if (tag.slot >= 2 || q.r < 6)
+        if (tag.slot >= 2 || q.r < NUMBER_RADIUS)
           line(mix(q.x, tx, frac), mix(q.y, ty, frac), tx, ty, owner ? '#ffe990d9' : '#f1fffeed', 1);
         g.beginPath();
         g.roundRect(x, y, w, h, 5);
@@ -964,12 +1027,14 @@
         ellipse(px(f), py(f), 3, '#ffe480', 1.6);
       }
       if (f) drawTrail(before?.trail || m.ball.trail || []);
+      const rank = (q) => (q.p === m.owner ? 2 : q.p === p || q.p.id === hover ? 1 : 0);
+      const ordered = scene.active.slice().sort((a, b) => rank(a) - rank(b));
+      for (const q of ordered) playerDisc(q, q.p === m.owner);
+      for (const q of ordered) playerNumber(q);
       for (const q of scene.active) {
         const selected = q.p === p && !layers.defence && (layers.pinned || layers.mode === 'analysis');
         rings(q, q.p === m.owner, selected);
       }
-      for (const q of scene.active) if (q.p !== m.owner) player(q, false);
-      if (scene.byId[m.ball.owner]) player(scene.byId[m.ball.owner], true);
       const reserved = [];
       drawUnit(m, layers, true, reserved);
       drawLabels(m, p, layers, reserved);
@@ -1000,8 +1065,10 @@
       hint.hidden = hover < 0;
       if (hover >= 0) {
         const p = m.players[hover];
+        const q = scene?.byId[p.id];
+        const radius = q?.r ?? r;
         hint.style.left = Math.max(72, Math.min(width - 72, px(p))) + 'px';
-        hint.style.top = (py(p) < 50 ? py(p) + r + 33 : py(p) - r - 9) + 'px';
+        hint.style.top = (py(p) < 50 ? py(p) + radius + 33 : py(p) - radius - 9) + 'px';
         const job = (m.stop?.piece || m.restartKick?.piece)?.jobs[p.id]?.job;
         hint.textContent = '#' + p.n + ' ' + p.name + (job ? ' · ' + job : '');
       }

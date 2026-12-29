@@ -3,13 +3,22 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { Match, dist, STEP } = require('./engine.js');
 const {
-  PitchView: { makeMotion, project, contextNames, layoutNames },
+  PitchView: { makeMotion, project, contextNames, layoutNames, shirtSize, shirtFloor },
   makeField,
 } = require('./field.js');
 const Replay = require('./replay.js');
 const close = (a, b) => assert.ok(Math.abs(a - b) < 1e-8, a + ' ≠ ' + b);
 const fresh = () => new Match({ minutes: 3, seed: 2071 });
 const watch = { mode: 'watch', names: 'auto' };
+const clusterPoints = [
+  [50, 34],
+  [51, 34],
+  [52, 34],
+  [51, 35],
+  [52, 35],
+  [51, 33],
+];
+const clusterIds = [0, 1, 2, 11, 12, 13];
 function duel() {
   const m = fresh();
   const a = m.owner,
@@ -20,6 +29,17 @@ function duel() {
   b.y = 30;
   Object.assign(m.ball, { x: 47.4, y: 30, z: 0 });
   return { m, a, b };
+}
+function cluster(x = 50, y = 34) {
+  const m = fresh();
+  clusterIds.forEach((id, i) =>
+    Object.assign(m.players[id], {
+      x: x + clusterPoints[i][0] - 50,
+      y: y + clusterPoints[i][1] - 34,
+    }),
+  );
+  Object.assign(m.ball, { owner: 0, x: x + 0.4, y, z: 0, flight: null });
+  return m;
 }
 test('duels project to one metre, even on phone widths and with a sparse list of active shirts', () => {
   const { m, a, b } = duel();
@@ -144,9 +164,84 @@ test('priority name tags fit the pitch and clear both players, each other and th
     for (const tag of tags) {
       assert.ok(tag.x >= 0 && tag.y >= 0 && tag.x + tag.w <= width && tag.y + tag.h <= frame.height);
       assert.ok(!areas.some((area) => intersect(area, tag)));
-      if ([a.id, b.id].includes(tag.id) && frame.byId[tag.id].r < 6) assert.match(tag.text, /\d/);
+      if ([a.id, b.id].includes(tag.id) && frame.byId[tag.id].r < 4) assert.match(tag.text, /\d/);
       areas.push(tag);
     }
+  }
+});
+
+test('crowded shirts keep a readable minimum radius without moving off their coordinates', () => {
+  const m = cluster();
+  for (const width of [320, 353, 744, 1100, 1400]) {
+    const frame = project(m, width);
+    const floor = shirtFloor(width);
+    assert.ok(floor < shirtSize(width), 'floor must stay below the normal shirt radius');
+    for (const id of clusterIds) {
+      const q = frame.byId[id];
+      assert.ok(q.r >= floor - 1e-9, `radius ${q.r} fell below floor ${floor} at ${width}`);
+      close(q.x / frame.scale - 5, q.p.x);
+      close(q.y / frame.scale - 4, q.p.y);
+    }
+  }
+});
+
+test('crowded context names add nearby players and priority labels use leader lines', () => {
+  const m = cluster();
+  for (const width of [353, 744, 1100, 1400]) {
+    const scene = project(m, width);
+    const context = contextNames(m, scene, 0, watch);
+    assert.equal(context.get(0), 'owner');
+    assert.equal([...context.values()].filter((r) => r === 'other').length > 0, true);
+    assert.ok(context.size <= 6);
+    const names = new Map([
+      [0, 'owner'],
+      [1, 'focus'],
+      [2, 'passer'],
+      [11, 'receiver'],
+      [12, 'opponent'],
+      [13, 'taker'],
+      [3, 'other'],
+    ]);
+    const measure = (text) => ({ w: Math.ceil(text.length * 6.6) + 12, h: 18 });
+    const slots = new Map();
+    const tags = layoutNames(scene, names, measure, slots);
+    const priority = [...names].filter(([, role]) => role !== 'other');
+    for (const [id] of priority) assert.ok(tags.some((t) => t.id === id), `missing priority label ${id}`);
+    const areas = scene.active.map((q) => ({ x: q.x - q.r, y: q.y - q.r, w: q.r * 2, h: q.r * 2 }));
+    areas.push({
+      x: scene.ball.iconX - scene.ball.r,
+      y: scene.ball.iconY - scene.ball.r,
+      w: scene.ball.r * 2,
+      h: scene.ball.r * 2,
+    });
+    for (const tag of tags) {
+      assert.ok(tag.x >= 0 && tag.y >= 0 && tag.x + tag.w <= width && tag.y + tag.h <= scene.height);
+      assert.ok(!areas.some((a) => a.x < tag.x + tag.w && a.x + a.w > tag.x && a.y < tag.y + tag.h && a.y + a.h > tag.y));
+      areas.push(tag);
+    }
+    assert.ok(tags.some((t) => t.slot >= 12));
+    // Reusing the slots map keeps the same label placement.
+    const again = layoutNames(scene, names, measure, new Map(tags.map((t) => [t.id, t.slot])));
+    assert.deepEqual(
+      again.map((t) => [t.id, t.slot, t.x, t.y]),
+      tags.map((t) => [t.id, t.slot, t.x, t.y]),
+    );
+  }
+});
+
+test('priority labels still resolve near a crowded corner', () => {
+  const m = cluster(3, 3);
+  const scene = project(m, 744);
+  const names = new Map([
+    [0, 'owner'],
+    [1, 'focus'],
+    [2, 'passer'],
+    [11, 'receiver'],
+  ]);
+  const tags = layoutNames(scene, names, (text) => ({ w: Math.ceil(text.length * 6.6) + 12, h: 18 }));
+  assert.equal(tags.length, 4);
+  for (const tag of tags) {
+    assert.ok(tag.x >= 0 && tag.y >= 0 && tag.x + tag.w <= 744 && tag.y + tag.h <= scene.height);
   }
 });
 
