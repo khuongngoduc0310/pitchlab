@@ -806,7 +806,8 @@
       this.runLog = [];
       this.runSerial = 0;
       this.attackPicture = null;
-      this.teamNames = clubs ? TEAM_NAMES : LAB_NAMES;
+      this.teamNames = (clubs ? TEAM_NAMES : LAB_NAMES).slice();
+      this.clubIds = clubs ? (Array.isArray(Clubs.teamIds) ? Clubs.teamIds.slice() : []) : [];
       this.teams = [0, 1].map((s) => defaults(s, this.fixture));
       for (const s of [0, 1]) if (teams?.[s]) this.setTactics(s, teams[s], true);
       this.layouts = [0, 1].map((s) => Planning.layouts(FORMS, layouts?.[s]));
@@ -1045,6 +1046,7 @@
         ...(clubs && { roleSpacing: this.roleSpacing }),
         ...(clubs && { attackingStage: this.attackingStage }),
         ...(clubs && { lineups: xi.map((side) => side.map((p) => p.playerId)) }),
+        ...(clubs && { clubs: this.clubIds.slice() }),
         teams: this.teams.map((t) => ({ ...t })),
         attacking: this.players.map((p) => Tactics.setup(p.attackingSetup)),
         defending: this.players.map((p) => ({ ...p.defendingSetup, roles: { ...p.defendingSetup.roles } })),

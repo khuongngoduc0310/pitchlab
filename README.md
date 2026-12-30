@@ -1,8 +1,8 @@
 # PitchLab 1.6
 
-PitchLab is an independent 11v11 football simulator. The default match is **Real Madrid vs Barcelona**, with both clubs using their own **4-2-3-1** tactics in and out of possession. Players still rotate, press and recover as play develops.
+PitchLab is an independent 11v11 football simulator. The default match is **Real Madrid vs Barcelona**, with both clubs using their own **4-2-3-1** tactics in and out of possession. Players still rotate, press and recover as play develops. **Teams** lets you choose any two men's clubs from the Premier League, La Liga, Ligue 1 or Bundesliga and edit their lineups and tactics; Real Madrid and Barcelona keep their curated 2026 squads.
 
-Open **index.html** directly, or run `npm start` with Node and visit [the match](http://127.0.0.1:5226/). The default is two five-minute halves. The browser version works without Node.
+Play the published build at [khuongngoduc0310.github.io/pitchlab](https://khuongngoduc0310.github.io/pitchlab/), or run `npm start` with Node and visit [the match](http://127.0.0.1:5226/). The default is two five-minute halves. The default curated match also works by opening **index.html** directly; the club picker loads its static squad files over HTTP, so use the server or Pages for other clubs.
 
 ## Watch a turn
 
@@ -56,7 +56,9 @@ Role spacing runs by default in club matches. [Disable role spacing](http://127.
 
 ## Pick a team
 
-Open [Squads](http://127.0.0.1:5226/?squads=1) to choose from 25 players per club. Pick a reserve to replace a starter or choose another starter to swap their slots. **Apply & restart** begins a new match. Closing the panel cancels the changes. **Default XIs** restores the original selections in the editor. Press **N** to cycle through name settings during play.
+Open **Teams** to choose two clubs from the Premier League, La Liga, Ligue 1 or Bundesliga. The picker filters by league or club name, swaps sides if you pick the club already used by the other team, and **Apply & restart** starts a fresh match with valid default elevens. Only those four men's top divisions are included. The club index and squads live in `data/` and are generated from the local player database by `node scripts/build-clubs.cjs --source <path-to-players.json>`; no save paths or source metadata are copied. Real Madrid and Barcelona are served from the curated 2026 squads in [squads.js](squads.js).
+
+Open [Squads](http://127.0.0.1:5226/?squads=1) to choose players for either selected club. Pick a reserve to replace a starter or choose another starter to swap their slots. **Apply & restart** begins a new match. Closing the panel cancels the changes. **Default XIs** restores the original selections in the editor. Press **N** to cycle through name settings during play.
 
 | Club | Goalkeeper | Back four, left to right | Midfield | Attack |
 | --- | --- | --- | --- | --- |
@@ -65,7 +67,7 @@ Open [Squads](http://127.0.0.1:5226/?squads=1) to choose from 25 players per clu
 
 Numbers 1–11 identify tactical slots. Instructions, marking assignments and roles stay with each slot. Ratings, familiarity and traits follow a player when two starters trade places. A reserve enters with their original profile. To keep your selections between visits, use **Tactics → Saved tactics**.
 
-The squads in [squads.js](squads.js) are a selection from the local player database snapshot. The player IDs, ratings, positions and preferred feet come from the save, except **Yan Diomande**, whose profile is a curated PitchLab addition. The starting elevens, team tactics, roles and traits are PitchLab choices. The simulator uses first touch and dribbling for control, and marking, positioning and tackling for its combined defensive rating. No network or game files are needed.
+The curated squads in [squads.js](squads.js) are a selection from the local player database snapshot. The player IDs, ratings, positions and preferred feet come from the save, except **Yan Diomande**, whose profile is a curated PitchLab addition. The starting elevens, team tactics, roles and traits are PitchLab choices. The simulator uses first touch and dribbling for control, and marking, positioning and tackling for its combined defensive rating. The default curated match needs no network or game files; other clubs load the static files under `data/`.
 
 The [original fixture](http://127.0.0.1:5226/?fixture=lab), teaching scenarios and historical benchmarks use Northbridge and Eastport. Scenarios pause the club match. **Return to match** resumes it with its lineups intact.
 

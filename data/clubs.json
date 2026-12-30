@@ -1,0 +1,411 @@
+{
+  "schema": "pitchlab-clubs/v1",
+  "source": "Curated 2026 top-division squads from a local FM26 save",
+  "leagues": [
+    {
+      "id": "premier-league",
+      "name": "Premier League",
+      "clubs": [
+        {
+          "id": 600,
+          "name": "AFC Bournemouth",
+          "curated": false
+        },
+        {
+          "id": 602,
+          "name": "Arsenal",
+          "curated": false
+        },
+        {
+          "id": 603,
+          "name": "Aston Villa",
+          "curated": false
+        },
+        {
+          "id": 617,
+          "name": "Brentford",
+          "curated": false
+        },
+        {
+          "id": 618,
+          "name": "Brighton & Hove Albion",
+          "curated": false
+        },
+        {
+          "id": 622,
+          "name": "Burnley",
+          "curated": false
+        },
+        {
+          "id": 630,
+          "name": "Chelsea",
+          "curated": false
+        },
+        {
+          "id": 642,
+          "name": "Crystal Palace",
+          "curated": false
+        },
+        {
+          "id": 649,
+          "name": "Everton",
+          "curated": false
+        },
+        {
+          "id": 654,
+          "name": "Fulham",
+          "curated": false
+        },
+        {
+          "id": 671,
+          "name": "Leeds United",
+          "curated": false
+        },
+        {
+          "id": 676,
+          "name": "Liverpool",
+          "curated": false
+        },
+        {
+          "id": 679,
+          "name": "Manchester City",
+          "curated": false
+        },
+        {
+          "id": 680,
+          "name": "Manchester United",
+          "curated": false
+        },
+        {
+          "id": 688,
+          "name": "Newcastle United",
+          "curated": false
+        },
+        {
+          "id": 692,
+          "name": "Nottingham Forest",
+          "curated": false
+        },
+        {
+          "id": 722,
+          "name": "Sunderland",
+          "curated": false
+        },
+        {
+          "id": 728,
+          "name": "Tottenham Hotspur",
+          "curated": false
+        },
+        {
+          "id": 735,
+          "name": "West Ham United",
+          "curated": false
+        },
+        {
+          "id": 740,
+          "name": "Wolverhampton Wanderers",
+          "curated": false
+        }
+      ]
+    },
+    {
+      "id": "la-liga",
+      "name": "La Liga",
+      "clubs": [
+        {
+          "id": 1688,
+          "name": "Alavés",
+          "curated": false
+        },
+        {
+          "id": 1664,
+          "name": "Athletic Club",
+          "curated": false
+        },
+        {
+          "id": 1686,
+          "name": "Atlético Madrid",
+          "curated": false
+        },
+        {
+          "id": 1708,
+          "name": "Barcelona",
+          "curated": true
+        },
+        {
+          "id": 1724,
+          "name": "Celta Vigo",
+          "curated": false
+        },
+        {
+          "id": 1707,
+          "name": "Elche",
+          "curated": false
+        },
+        {
+          "id": 1725,
+          "name": "Espanyol",
+          "curated": false
+        },
+        {
+          "id": 1710,
+          "name": "Getafe",
+          "curated": false
+        },
+        {
+          "id": 814087,
+          "name": "Girona",
+          "curated": false
+        },
+        {
+          "id": 1717,
+          "name": "Levante",
+          "curated": false
+        },
+        {
+          "id": 1726,
+          "name": "Mallorca",
+          "curated": false
+        },
+        {
+          "id": 1685,
+          "name": "Osasuna",
+          "curated": false
+        },
+        {
+          "id": 1729,
+          "name": "Rayo Vallecano",
+          "curated": false
+        },
+        {
+          "id": 1730,
+          "name": "Real Betis",
+          "curated": false
+        },
+        {
+          "id": 1734,
+          "name": "Real Madrid",
+          "curated": true
+        },
+        {
+          "id": 1741,
+          "name": "Real Oviedo",
+          "curated": false
+        },
+        {
+          "id": 1742,
+          "name": "Real Sociedad",
+          "curated": false
+        },
+        {
+          "id": 1754,
+          "name": "Sevilla",
+          "curated": false
+        },
+        {
+          "id": 1773,
+          "name": "Valencia",
+          "curated": false
+        },
+        {
+          "id": 1777,
+          "name": "Villarreal",
+          "curated": false
+        }
+      ]
+    },
+    {
+      "id": "ligue-1",
+      "name": "Ligue 1",
+      "clubs": [
+        {
+          "id": 823,
+          "name": "AJ Auxerre",
+          "curated": false
+        },
+        {
+          "id": 875,
+          "name": "Angers SCO",
+          "curated": false
+        },
+        {
+          "id": 826,
+          "name": "AS Monaco",
+          "curated": false
+        },
+        {
+          "id": 2005,
+          "name": "FC Lorient",
+          "curated": false
+        },
+        {
+          "id": 844,
+          "name": "FC Metz",
+          "curated": false
+        },
+        {
+          "id": 846,
+          "name": "FC Nantes",
+          "curated": false
+        },
+        {
+          "id": 856,
+          "name": "Le Havre AC",
+          "curated": false
+        },
+        {
+          "id": 858,
+          "name": "LOSC Lille",
+          "curated": false
+        },
+        {
+          "id": 862,
+          "name": "OGC Nice",
+          "curated": false
+        },
+        {
+          "id": 866,
+          "name": "Olympique de Marseille",
+          "curated": false
+        },
+        {
+          "id": 865,
+          "name": "Olympique Lyonnais",
+          "curated": false
+        },
+        {
+          "id": 867,
+          "name": "Paris FC",
+          "curated": false
+        },
+        {
+          "id": 868,
+          "name": "Paris Saint-Germain",
+          "curated": false
+        },
+        {
+          "id": 871,
+          "name": "RC Lens",
+          "curated": false
+        },
+        {
+          "id": 872,
+          "name": "RC Strasbourg Alsace",
+          "curated": false
+        },
+        {
+          "id": 2061,
+          "name": "Stade Brestois 29",
+          "curated": false
+        },
+        {
+          "id": 882,
+          "name": "Stade Rennais FC",
+          "curated": false
+        },
+        {
+          "id": 886,
+          "name": "Toulouse FC",
+          "curated": false
+        }
+      ]
+    },
+    {
+      "id": "bundesliga",
+      "name": "Bundesliga",
+      "clubs": [
+        {
+          "id": 880294,
+          "name": "1. FC Heidenheim 1846",
+          "curated": false
+        },
+        {
+          "id": 916,
+          "name": "1. FC Köln",
+          "curated": false
+        },
+        {
+          "id": 121182,
+          "name": "1. FC Union Berlin",
+          "curated": false
+        },
+        {
+          "id": 917,
+          "name": "1. FSV Mainz 05",
+          "curated": false
+        },
+        {
+          "id": 901,
+          "name": "Bayer 04 Leverkusen",
+          "curated": false
+        },
+        {
+          "id": 914,
+          "name": "Bayern München",
+          "curated": false
+        },
+        {
+          "id": 906,
+          "name": "Borussia Dortmund",
+          "curated": false
+        },
+        {
+          "id": 908,
+          "name": "Borussia Mönchengladbach",
+          "curated": false
+        },
+        {
+          "id": 912,
+          "name": "Eintracht Frankfurt",
+          "curated": false
+        },
+        {
+          "id": 2238,
+          "name": "FC Augsburg",
+          "curated": false
+        },
+        {
+          "id": 946,
+          "name": "FC St. Pauli",
+          "curated": false
+        },
+        {
+          "id": 947,
+          "name": "Hamburger SV",
+          "curated": false
+        },
+        {
+          "id": 91013387,
+          "name": "RB Leipzig",
+          "curated": false
+        },
+        {
+          "id": 944,
+          "name": "Sport-Club Freiburg",
+          "curated": false
+        },
+        {
+          "id": 948,
+          "name": "SV Werder Bremen",
+          "curated": false
+        },
+        {
+          "id": 879225,
+          "name": "TSG 1899 Hoffenheim",
+          "curated": false
+        },
+        {
+          "id": 960,
+          "name": "VfB Stuttgart",
+          "curated": false
+        },
+        {
+          "id": 961,
+          "name": "VfL Wolfsburg",
+          "curated": false
+        }
+      ]
+    }
+  ],
+  "count": 76
+}

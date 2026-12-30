@@ -10,6 +10,7 @@ const files = new Map([
   ['/engine.js', 'engine.js'],
   ['/replay.js', 'replay.js'],
   ['/squads.js', 'squads.js'],
+  ['/clubs.js', 'clubs.js'],
   ['/finishing.js', 'finishing.js'],
   ['/analytics.js', 'analytics.js'],
   ['/analysis-ui.js', 'analysis-ui.js'],
@@ -37,10 +38,18 @@ const mime = {
   '.css': 'text/css; charset=utf-8',
   '.woff2': 'font/woff2',
   '.svg': 'image/svg+xml',
+  '.json': 'application/json; charset=utf-8',
 };
+function resolveFile(url) {
+  if (files.has(url)) return files.get(url);
+  if (url === '/data/clubs.json') return 'data/clubs.json';
+  const squad = /^\/data\/squads\/(\d+)\.json$/.exec(url);
+  if (squad) return 'data/squads/' + squad[1] + '.json';
+  return null;
+}
 const port = Number(process.env.PORT || 5226);
 const server = http.createServer((req, res) => {
-  const file = files.get(req.url.split('?')[0]);
+  const file = resolveFile(req.url.split('?')[0]);
   if (!file || !['HEAD', 'GET'].includes(req.method)) {
     res.writeHead(404);
     res.end('Not found');

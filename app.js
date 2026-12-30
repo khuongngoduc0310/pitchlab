@@ -3,9 +3,11 @@
   const { Defence, Tactics, Match, FORMS, INSTRUCTIONS, STEP, dist, makeField, Analytics } = window.PitchLab;
   const { Clubs, FEET, skillsFor, skillProfile, bodyNote, Spacing, local } = window.PitchLab;
   const Replay = window.PitchReplay || null;
+  const PitchClubs = window.PitchClubs || null;
   const $ = (s) => document.getElementById(s),
     $$ = (s) => Array.from(document.querySelectorAll(s));
   const icons = {
+    shield: 'M12 3 4 6v5c0 4 3 8 8 10 5-2 8-6 8-10V6z',
     dice: 'M6 3h12a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3ZM8 8h.1M12 12h.1M16 16h.1',
     down: 'm6 9 6 6 6-6',
     right: 'm9 6 6 6-6 6',
@@ -48,13 +50,33 @@
     icons[k] +
     '"/></svg>';
   $$('[data-icon]').forEach((el) => (el.innerHTML = icon(el.dataset.icon)));
-  function crest(s, clubs) {
-    if (clubs)
+  function crestLabel(name) {
+    const words = String(name || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^A-Za-z0-9\s]/g, ' ')
+      .split(/\s+/)
+      .filter(Boolean);
+    if (!words.length) return '?';
+    if (words.length === 1) return words[0].slice(0, 3).toUpperCase();
+    const middle = words.length > 2 ? words[1][0] : '';
+    return (words[0][0] + middle + words[words.length - 1][0]).toUpperCase();
+  }
+  function crest(s, clubs, id, name) {
+    if (clubs && (id === 1734 || id === 1708))
       return `<svg viewBox="0 0 42 46" aria-hidden="true">
         <path d="M3 6 21 2 39 6v15Q38 37 21 44 4 37 3 21Z" fill="${s ? '#184a98' : '#f9fbff'}" stroke="#e4c26e" stroke-width="2"/>
         ${s ? '<path d="M11 5v30l7 6V4zm13-1v37l7-6V5Z" fill="#a91947"/>' : '<path d="m5 27 28-21 5 2v6L10 35Z" fill="#d9e5ff"/>'}
         <text x="21" y="27" text-anchor="middle" fill="${s ? '#fff' : '#193a7d'}" font-family="Inter, sans-serif" font-weight="800" font-size="14">${s ? 'FCB' : 'RM'}</text>
       </svg>`;
+    if (clubs) {
+      const base = s ? '#d94b3a' : '#2f6cd3',
+        dark = s ? '#8c221d' : '#183f82',
+        label = crestLabel(name);
+      return `<svg viewBox="0 0 42 46" aria-hidden="true"><path fill="${dark}" stroke="${base}" stroke-width="2" d="M3 6 21 2 39 6v15Q38 37 21 44 4 37 3 21Z"/><path fill="${base}" d="M6 8 21 5 36 8v13Q35 34 21 41 7 34 6 21Z"/><path fill="${dark}" opacity=".34" d="M21 5 36 8v13Q35 34 21 41Z"/><text x="21" y="27" text-anchor="middle" fill="#fff" font-family="Inter, sans-serif" font-weight="800" font-size="${
+        label.length > 2 ? 10 : 13
+      }">${esc(label)}</text></svg>`;
+    }
     const base = s ? '#fa603e' : '#3784fc',
       dark = s ? '#ac2a23' : '#17449f';
     const symbol = s
@@ -302,12 +324,20 @@
     if (!running) renderPitch();
   }
   let scenarioConfiguration = '';
-  function reset(opts = {}) {
+  function reset(opts = {}, fresh = false) {
     seekRun = null;
+    const base = fresh
+      ? {
+          fixture: match.fixture,
+          forwardMovement: match.forwardMovement,
+          roleSpacing: match.roleSpacing,
+          attackingStage: match.attackingStage,
+        }
+      : match.configuration();
     const next = new Match({
       seed: match.seed,
       minutes: match.duration / 60,
-      ...match.configuration(),
+      ...base,
       scenario: match.scenario,
       positions: match.positions,
       ...opts,
@@ -1328,10 +1358,10 @@
     };
   }
   function syncFixture() {
-    if (document.body.dataset.fixture === match.fixture) return;
-    document.body.dataset.fixture = match.fixture;
     const clubs = match.fixture === 'clubs';
+    document.body.dataset.fixture = match.fixture;
     $('squadOpen').hidden = !clubs;
+    if ($('teamsOpen')) $('teamsOpen').hidden = !clubs;
     document.querySelector('.tagline').textContent = match.forwardMovement
       ? 'Forward movement preview'
       : 'Match simulator · 1.6';
@@ -1339,7 +1369,8 @@
     match.teamNames.forEach((name, s) => ($('shapeTeam').options[s].textContent = name));
     $$('[data-club]').forEach((el) => (el.textContent = match.teamNames[el.dataset.club]));
     $$('[data-side]').forEach((el) => (el.title = 'Edit ' + match.teamNames[el.dataset.side] + ' tactics'));
-    for (const s of [0, 1]) $('crest' + s).innerHTML = crest(s, clubs);
+    for (const s of [0, 1])
+      $('crest' + s).innerHTML = crest(s, clubs, match.clubIds?.[s], match.teamNames[s]);
   }
   function syncTactics() {
     syncFixture();
@@ -2120,6 +2151,218 @@
         if (lastGoalClip) playClip(lastGoalClip);
       } else openHighlights();
     });
+  async function openTeamPicker() {
+    if (match.fixture !== 'clubs') return;
+    if (!PitchClubs) {
+      dialog('Choose teams', '<p>Team data is unavailable in this build.</p>');
+      return;
+    }
+    dialog('Choose teams', '<div class="team-picker"><p class="tp-note">Loading clubs…</p></div>');
+    modal.className = 'team-picker';
+    let index;
+    try {
+      index = await PitchClubs.loadIndex();
+    } catch (err) {
+      $('dialogBody').innerHTML =
+        '<div class="team-picker"><p class="tp-note">Could not load the club list. Check your connection and try again.</p></div>';
+      console.warn('Club index failed.', err);
+      return;
+    }
+    if (!modal.open) return;
+    const byId = new Map();
+    for (const league of index.leagues)
+      for (const club of league.clubs)
+        byId.set(club.id, { ...club, leagueId: league.id, leagueName: league.name });
+    const currentIds =
+      Array.isArray(match.clubIds) && match.clubIds.length === 2
+        ? match.clubIds.slice()
+        : (Clubs.teamIds || [1734, 1708]).slice();
+    const state = {
+      active: 0,
+      leagueId: byId.get(currentIds[0])?.leagueId || index.leagues[0].id,
+      query: '',
+      selected: currentIds.slice(),
+      busy: false,
+    };
+    dialog(
+      'Choose teams',
+      '<div class="team-picker">' +
+        '<p class="tp-note">Premier League, La Liga, Ligue 1 and Bundesliga only. Real Madrid and Barcelona keep their approved 2026 squads.</p>' +
+        '<div class="tp-slots" id="tpSlots"></div>' +
+        '<div class="tp-tools">' +
+        '<div class="tp-leagues" id="tpLeagues" role="tablist" aria-label="League"></div>' +
+        '<label class="tp-search"><span>Search</span><input id="tpSearch" type="search" placeholder="Club name" autocomplete="off" spellcheck="false"></label>' +
+        '</div>' +
+        '<div class="tp-list" id="tpList" role="listbox" aria-label="Clubs"></div>' +
+        '<div class="tp-actions">' +
+        '<span id="tpStatus" role="status"></span>' +
+        '<button class="soft" id="tpSwap" type="button">Swap sides</button>' +
+        '<button class="primary" id="tpApply" type="button">Apply &amp; restart</button>' +
+        '</div></div>',
+    );
+    modal.className = 'team-picker';
+    const slotsEl = $('tpSlots'),
+      leaguesEl = $('tpLeagues'),
+      listEl = $('tpList'),
+      searchEl = $('tpSearch'),
+      statusEl = $('tpStatus'),
+      applyEl = $('tpApply');
+    function teamEntry(id) {
+      return byId.get(id) || { id, name: match.teamNames[id === currentIds[0] ? 0 : 1] || 'Club', leagueName: '' };
+    }
+    function updateStatus() {
+      const same = state.selected[0] === state.selected[1];
+      const changed = state.selected[0] !== currentIds[0] || state.selected[1] !== currentIds[1];
+      applyEl.disabled = state.busy || same;
+      applyEl.textContent = state.busy
+        ? 'Loading squads…'
+        : changed
+          ? 'Apply & restart'
+          : 'Restart with these teams';
+      statusEl.textContent = same
+        ? 'Choose two different teams.'
+        : state.busy
+          ? 'Loading squads…'
+          : '';
+    }
+    function renderSlots() {
+      slotsEl.innerHTML = [0, 1]
+        .map((s) => {
+          const club = teamEntry(state.selected[s]);
+          return (
+            '<button type="button" class="tp-slot" data-tp-side="' +
+            s +
+            '" aria-pressed="' +
+            (state.active === s) +
+            '"><small>' +
+            (s ? 'Away' : 'Home') +
+            '</small><strong>' +
+            esc(club.name) +
+            '</strong><small>' +
+            esc(club.leagueName || '') +
+            '</small></button>'
+          );
+        })
+        .join('<span class="tp-vs">vs</span>');
+      for (const button of slotsEl.querySelectorAll('[data-tp-side]'))
+        button.onclick = () => {
+          state.active = Number(button.dataset.tpSide);
+          renderSlots();
+          renderList();
+        };
+    }
+    function renderLeagues() {
+      leaguesEl.innerHTML = index.leagues
+        .map(
+          (league) =>
+            '<button type="button" role="tab" data-tp-league="' +
+            league.id +
+            '" aria-selected="' +
+            (league.id === state.leagueId && !state.query) +
+            '">' +
+            esc(league.name) +
+            '<small>' +
+            league.clubs.length +
+            '</small></button>',
+        )
+        .join('');
+      for (const button of leaguesEl.querySelectorAll('[data-tp-league]'))
+        button.onclick = () => {
+          state.leagueId = button.dataset.tpLeague;
+          state.query = '';
+          searchEl.value = '';
+          renderLeagues();
+          renderList();
+        };
+    }
+    function renderList() {
+      const query = state.query.trim().toLowerCase();
+      const source = query
+        ? index.leagues.flatMap((league) =>
+            league.clubs.map((club) => ({ ...club, leagueName: league.name })),
+          )
+        : (index.leagues.find((league) => league.id === state.leagueId)?.clubs || []).map((club) => ({
+            ...club,
+            leagueName: index.leagues.find((league) => league.id === state.leagueId)?.name || '',
+          }));
+      const clubs = source.filter((club) => !query || club.name.toLowerCase().includes(query));
+      if (!clubs.length) {
+        listEl.innerHTML = '<p class="tp-empty">No clubs match that search.</p>';
+        return;
+      }
+      listEl.innerHTML = clubs
+        .map((club) => {
+          const sideIndex = state.selected.indexOf(club.id);
+          const sideLabel = sideIndex >= 0 ? (sideIndex === 0 ? 'Home' : 'Away') : club.leagueName;
+          return (
+            '<button type="button" class="tp-club" data-tp-club="' +
+            club.id +
+            '" role="option" aria-selected="' +
+            (sideIndex >= 0) +
+            '"><strong>' +
+            esc(club.name) +
+            '</strong><small>' +
+            esc(sideLabel) +
+            '</small></button>'
+          );
+        })
+        .join('');
+      for (const button of listEl.querySelectorAll('[data-tp-club]'))
+        button.onclick = () => {
+          const id = Number(button.dataset.tpClub);
+          if (state.selected[state.active] === id) return;
+          const other = 1 - state.active;
+          if (state.selected[other] === id) {
+            const previous = state.selected[state.active];
+            state.selected[state.active] = id;
+            state.selected[other] = previous;
+          } else state.selected[state.active] = id;
+          renderSlots();
+          renderList();
+          updateStatus();
+        };
+    }
+    searchEl.oninput = () => {
+      state.query = searchEl.value;
+      renderLeagues();
+      renderList();
+    };
+    $('tpSwap').onclick = () => {
+      state.selected = [state.selected[1], state.selected[0]];
+      renderSlots();
+      renderList();
+      updateStatus();
+    };
+    applyEl.onclick = async () => {
+      if (state.busy || state.selected[0] === state.selected[1]) return;
+      state.busy = true;
+      updateStatus();
+      try {
+        await PitchClubs.useTeams(state.selected);
+        team = 0;
+        reset(
+          {
+            fixture: 'clubs',
+            forwardMovement: match.forwardMovement,
+            roleSpacing: match.roleSpacing,
+            attackingStage: match.attackingStage,
+          },
+          true,
+        );
+        modal.close();
+      } catch (err) {
+        state.busy = false;
+        updateStatus();
+        statusEl.textContent = 'Could not load those squads. Try again.';
+        console.warn('Team selection failed.', err);
+      }
+    };
+    renderSlots();
+    renderLeagues();
+    renderList();
+    updateStatus();
+  }
+  $('teamsOpen').onclick = () => openTeamPicker();
   $('squadOpen').onclick = () => {
     const original = match.configuration().lineups;
     let lineups = original.map((xi) => xi.slice());
@@ -2133,7 +2376,7 @@
         return pa.d - pb.d || pa.y - pb.y;
       });
       return `<section class="xi-side">
-        <div class="xi-header"><span class="crest">${crest(s, true)}</span>
+        <div class="xi-header"><span class="crest">${crest(s, true, match.clubIds?.[s], club)}</span>
           <div><h3>${club}</h3><small>${Clubs.squads[s].length} players</small></div>
           <strong>${match.teams[s].attack}</strong></div>
         ${order
@@ -3033,7 +3276,7 @@
       const i = Number(b.dataset.read);
       if (Number.isFinite(saved[i]?.stamp))
         show('slotInfo' + i, new Date(saved[i].stamp).toLocaleDateString());
-      b.onclick = () => {
+      b.onclick = async () => {
         try {
           const c = saved[i].config;
           if (
@@ -3042,6 +3285,12 @@
             !['attacking', 'defending', 'traits'].every((k) => Array.isArray(c[k]) && c[k].length === 22)
           )
             throw Error();
+          if (Array.isArray(c.clubs) && c.clubs.length === 2 && c.clubs[0] !== c.clubs[1]) {
+            if (!PitchClubs) throw Error();
+            b.disabled = true;
+            show('storageNote', 'Loading saved teams…');
+            await PitchClubs.useTeams(c.clubs);
+          }
           reset({
             lineups: c.lineups,
             teams: c.teams,
@@ -3055,6 +3304,7 @@
           });
           modal.close();
         } catch {
+          b.disabled = false;
           show('storageNote', 'Unable to read this setup.');
         }
       };

@@ -1,7 +1,7 @@
 /* PitchLab | Curated men's squads from the local player save. No external data is read at kickoff. */
 (function (root) {
   'use strict';
-  const names = Object.freeze(['Real Madrid', 'Barcelona']);
+  const names = ['Real Madrid', 'Barcelona'];
   const formations = ['4-2-3-1', '4-2-3-1'];
   // Each row holds the save ID, display names, illustrative trait, positions, feet (L/R)
   // and 1–20 ratings. Only keepers use the last four columns.
@@ -216,6 +216,80 @@
       aerialTarget: 4,
     },
   ];
+  // Snapshot the curated 2026 defaults before a selected club pair replaces the active arrays.
+  const curated = Object.freeze({
+    1734: Object.freeze({
+      id: 1734,
+      name: 'Real Madrid',
+      formation: formations[0],
+      squad: squads[0],
+      roles: roles[0],
+      defRoles: defRoles[0],
+      tactics: tactics[0],
+    }),
+    1708: Object.freeze({
+      id: 1708,
+      name: 'Barcelona',
+      formation: formations[1],
+      squad: squads[1],
+      roles: roles[1],
+      defRoles: defRoles[1],
+      tactics: tactics[1],
+    }),
+  });
+  const templates = Object.freeze({
+    roles: Object.freeze(roles[0].slice()),
+    defRoles: Object.freeze(defRoles[0].slice()),
+  });
+  const teamIds = [1734, 1708];
+  function curatedTeam(id) {
+    return curated[Number(id)] || null;
+  }
+  // Replace the active pair in place so engine references such as TEAM_NAMES stay live.
+  function setTeams(teams) {
+    if (!Array.isArray(teams) || teams.length !== 2) throw new Error('Choose two teams');
+    const clean = teams.map((team) => {
+      if (
+        !team ||
+        !Number.isInteger(Number(team.id)) ||
+        !String(team.name || '').trim() ||
+        !Array.isArray(team.squad) ||
+        team.squad.length < 11 ||
+        !team.squad.some((p) => p && Array.isArray(p.positions) && p.positions.includes('GK'))
+      )
+        throw new Error('Invalid team data');
+      return {
+        id: Number(team.id),
+        name: String(team.name).trim(),
+        formation: team.formation || '4-2-3-1',
+        squad: team.squad,
+        roles:
+          Array.isArray(team.roles) && team.roles.length === 11
+            ? team.roles.slice()
+            : templates.roles.slice(),
+        defRoles:
+          Array.isArray(team.defRoles) && team.defRoles.length === 11
+            ? team.defRoles.slice()
+            : templates.defRoles.slice(),
+        tactics: team.tactics || null,
+      };
+    });
+    if (clean[0].id === clean[1].id) throw new Error('Choose two different teams');
+    names.length = 0;
+    names.push(clean[0].name, clean[1].name);
+    formations[0] = clean[0].formation;
+    formations[1] = clean[1].formation;
+    squads.length = 0;
+    squads.push(clean[0].squad, clean[1].squad);
+    roles.length = 0;
+    roles.push(clean[0].roles, clean[1].roles);
+    defRoles.length = 0;
+    defRoles.push(clean[0].defRoles, clean[1].defRoles);
+    tactics.length = 0;
+    tactics.push(clean[0].tactics, clean[1].tactics);
+    teamIds[0] = clean[0].id;
+    teamIds[1] = clean[1].id;
+  }
   function startingXI(side, ids) {
     const squad = squads[side];
     if (ids === undefined) return squad.slice(0, 11);
@@ -228,7 +302,19 @@
       return player;
     });
   }
-  const api = { names, formations, squads, roles, defRoles, tactics, startingXI };
+  const api = {
+    names,
+    formations,
+    squads,
+    roles,
+    defRoles,
+    tactics,
+    startingXI,
+    teamIds,
+    curatedTeam,
+    templates,
+    setTeams,
+  };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.PitchSquads = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
