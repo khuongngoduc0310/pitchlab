@@ -36,7 +36,8 @@ function kick() {
 test('The outlet filter tracks a prepared pass through release and reception without losing its type', () => {
   const m = new Match({ scenario: 'outlet', seed: 2071 });
   const q = { side: 1, view: 'pass', tag: 'outlet' };
-  m.advance(9);
+  // Wait for the pass itself so a change of control time cannot skip flight.
+  while (m.t < 10 && !m.analytics.pending?.outlet) m.step();
   const active = A.passes(m, q);
   assert.equal(active.length, 1);
   assert.equal(active[0].outcome, 'In flight');
@@ -53,7 +54,7 @@ test('The outlet filter tracks a prepared pass through release and reception wit
 test('A full 90 with and without analytics matches the saved v1.6 seed 2071 replay', () => {
   // The v1.1 sample is retained for historical comparisons. All live fixtures
   // now use the same movement physics, including this lab match.
-  const saved = require('./validation/lab-v16-seed2071.json');
+  const saved = require('./validation/lab-v16-control-seed2071.json');
   const exits = [[], []];
   function play(analytics) {
     const m = new Match({ fixture: 'lab', minutes: 90, seed: saved.seed, analytics });

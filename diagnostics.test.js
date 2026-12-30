@@ -42,9 +42,46 @@ test('diagnostics reproduce a plain match, partition contacts and distinguish qu
   assert.equal(v.settledReceipts + v.pressedReceipts + v.fastReceipts + v.fastPressedReceipts, v.lowReceipts);
   assert.ok(v.normalPassSameTick <= v.normalPassQuick && v.normalPassQuick <= v.normalPasses);
   assert.ok(v.pressedCompleted + v.pressedIntercepted <= v.pressedPasses);
+  for (const group of ['groundFriendly', 'groundRival', 'cushion']) {
+    assert.equal(
+      ['clean', 'stretched', 'heavy', 'deflected'].reduce((n, outcome) => n + v[group + outcome], 0),
+      v[group + 'Attempts'],
+    );
+    assert.ok(v[group + 'Pressed'] <= v[group + 'Attempts']);
+    assert.ok(v[group + 'PressureSeconds'] <= v[group + 'Delay'] + 1e-8);
+  }
+  assert.ok(v.groundFriendlyAttempts > 0);
+  assert.equal(v.lowSnaps, 0);
+  assert.equal(v.pickupSnaps, 0);
+  assert.equal(v.delayedSnaps, 0);
+  assert.ok(v.delayedSnapReceipts <= v.completed + v.intercepted);
   const sample = aggregate([row, row]);
   assert.equal(sample.perMatch.goals, v.goals);
   assert.equal(sample.totals.peakSpeed, v.peakSpeed);
   assert.equal(sample.rates.passCompletion, v.completed / v.passes);
   assert.ok(Object.values(sample.rates).every(Number.isFinite));
+});
+
+test('CLI emits identical ordered JSON with one or multiple workers', () => {
+  const { execFileSync } = require('node:child_process');
+  const path = require('node:path');
+  const args = [
+    path.join(__dirname, 'validation/realism-metrics.cjs'),
+    '--root',
+    __dirname,
+    '--start',
+    '2071',
+    '--count',
+    '2',
+    '--minutes',
+    '0.25',
+    '--workers',
+  ];
+  const run = (workers) => execFileSync(process.execPath, [...args, String(workers)], { encoding: 'utf8' });
+  const serial = run(1);
+  assert.equal(serial, run(2));
+  assert.deepEqual(
+    JSON.parse(serial).seeds.map((row) => row.seed),
+    [2071, 2072],
+  );
 });

@@ -1268,21 +1268,66 @@
         ? Math.min(top, max * 1.22)
         : max;
     }
+    // The first touch starts where the incoming ball actually reached the
+    // receiver. Dampen its relative velocity, then draw it onto the next step.
+    function settle(m, p, fx, fy) {
+      const b = m.ball,
+        trap = p.trap;
+      const elapsed = m.t - p.receivedAt;
+      const u = clamp(elapsed / trap.delay, 0, 1);
+      const stretched = p.lastControl?.outcome === 'stretched';
+      const blend = u * u * (3 - 2 * u);
+      const residual = elapsed * (1 - u) ** 2 * (stretched ? 0.36 : 0.18);
+      const dx = lerp(trap.dx, 0.43 * fx, blend) + trap.vx * residual;
+      const dy = lerp(trap.dy, 0.43 * fy, blend) + trap.vy * residual;
+      const x = clamp(p.x + dx, 0.06, 104.94);
+      const y = clamp(p.y + dy, 0.06, 67.94);
+      if (elapsed > 0) {
+        b.vx = (x - b.x) / STEP;
+        b.vy = (y - b.y) / STEP;
+        b.x = x;
+        b.y = y;
+      }
+      b.z = trap.z * (1 - blend);
+      b.touchLength = dist(p, b);
+      b.exposure = clamp((b.touchLength - 0.43) / 1.15 + (stretched ? 0.32 : 0) * (1 - u), 0, 1);
+      if (u >= 1) p.trap = null;
+    }
     function touchBall(m, p) {
       const b = m.ball,
         speed = Math.hypot(p.vx, p.vy);
       const protecting = p.plan?.shield && p.plan.type === 'hold';
       const gap = protecting ? dist(p, p.target) : 0;
-      const fx = gap > 0.1 ? (p.target.x - p.x) / gap : speed > 0.72 ? p.vx / speed : sideSign(p.s),
-        fy = gap > 0.1 ? (p.target.y - p.y) / gap : speed > 0.72 ? p.vy / speed : 0;
+      const fx =
+          gap > 0.1
+            ? (p.target.x - p.x) / gap
+            : speed > 0.72
+              ? p.vx / speed
+              : p.lastControl
+                ? Math.cos(p.facing)
+                : sideSign(p.s),
+        fy =
+          gap > 0.1
+            ? (p.target.y - p.y) / gap
+            : speed > 0.72
+              ? p.vy / speed
+              : p.lastControl
+                ? Math.sin(p.facing)
+                : 0;
+      if (p.trap) return settle(m, p, fx, fy);
       const moving = speed > 1.0 && p.plan?.type === 'carry';
       if (!p.touch || m.t >= p.touch.next) {
         const rng = m.touchRolls[p.id],
           old = p.touch;
         const turn = old ? 1 - clamp(fx * old.fx + fy * old.fy, -1, 1) : 0;
         const strain = speed / 7 + 0.28 * turn + 0.3 * (1 - p.energy);
-        const heavy =
-          rng() < clamp(0.045 + (15 - p.control) * 0.012 + strain * 0.084 + (old ? 0 : 0.075), 0.025, 0.38);
+        const risk = clamp(
+          0.045 + (15 - p.control) * 0.012 + strain * 0.084 + (old ? 0 : 0.075),
+          0.025,
+          0.38,
+        );
+        const roll = rng();
+        const heavy = roll < risk;
         const peak = clamp(
           0.58 +
             (moving ? 0.82 : 0.16) * strain +
@@ -1294,7 +1339,13 @@
           2.12,
         );
         const cycle = moving ? 0.34 + 0.025 * speed + rng() * 0.1 : 0.34 + rng() * 0.14;
-        p.touch = { start: m.t, next: m.t + cycle, fx, fy, peak, heavy, cycle };
+        // Only the most severe heavy steps escape. Reuse the same draw once
+        // per stride. A shielding touch, restart or first contact cannot spill here.
+        if (heavy && moving && old && p.n !== 1 && !p.setForRestart) {
+          const spill = clamp(0.012 + 0.055 * (strain - 0.5) + 0.005 * (14 - p.control), 0, 0.14);
+          if (roll < risk * spill) return m.spillDribble(p, fx, fy, 1 - roll / (risk * spill));
+        }
+        p.touch = { start: m.t, next: m.t + cycle, fx, fy, peak, heavy, cycle, heading: old?.heading };
       }
       const t = p.touch,
         progress = clamp((m.t - t.start) / t.cycle, 0, 1);
@@ -1303,8 +1354,21 @@
       // Keep the ball on the last touch's trajectory during changes of direction.
       const ux = lerp(t.fx, fx, 0.44),
         uy = lerp(t.fy, fy, 0.44);
-      const ax = ux / norm(ux, uy),
+      let ax = ux / norm(ux, uy),
         ay = uy / norm(ux, uy);
+      // As the receiver slows, the preferred foot direction can switch
+      // from travel to torso. Sweep the ball around instead of flipping it.
+      const angle = Math.atan2(ay, ax);
+      if (t.heading != null) {
+        const delta = angle - t.heading;
+        const bend = Math.atan2(Math.sin(delta), Math.cos(delta));
+        if (Math.abs(bend) > 8 * STEP) {
+          const next = t.heading + Math.sign(bend) * 8 * STEP;
+          ax = Math.cos(next);
+          ay = Math.sin(next);
+        }
+      }
+      t.heading = Math.atan2(ay, ax);
       b.x = clamp(p.x + ax * length, 0.12, 104.88);
       b.y = clamp(p.y + ay * length, 0.12, 67.88);
       b.vx = p.vx;
@@ -1314,7 +1378,15 @@
     }
     function challenge(m, d) {
       const p = m.owner;
-      if (!p || p.n === 1 || d.commit || d.recoverUntil > m.t || m.t < d.challengeAt || p.pressUntil > m.t)
+      if (
+        !p ||
+        p.n === 1 ||
+        m.ball.z > 0.85 ||
+        d.commit ||
+        d.recoverUntil > m.t ||
+        m.t < d.challengeAt ||
+        p.pressUntil > m.t
+      )
         return null;
       const b = m.ball,
         gap = dist(d, b),

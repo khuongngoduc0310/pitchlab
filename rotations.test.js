@@ -244,42 +244,80 @@ test('both inverted wing-backs can step into separate midfield lanes beside the 
   assert.equal(m.rest.released.length, 0);
 });
 
-test('the same natural loss activates recovery and a counterpress keeps priority', () => {
-  let firstLoss;
-  for (const [scenario, counter] of [
-    ['backthree', false],
-    ['backthree', true],
-    ['wingbacks', false],
-  ]) {
-    const m = scene(scenario, counter ? { teams: [{ transition: 'Counterpress' }] } : {});
-    while (m.transition?.rotation?.s !== 0 && m.t < 70) m.step();
+test('a natural turnover recalls the exposed runner and covers the inside channel', () => {
+  for (const scenario of ['backthree', 'wingbacks']) {
+    const m = scene(scenario);
+    // A forced loose ball may be won back or go out before a team turns
+    // its shape over. Observe the first actual handover in this match.
+    while (m.transition?.rotation?.s !== 0 && !m.ended) m.step();
     const loss = view(m);
     assert.equal(loss?.status, 'Recovering');
     assert.equal(loss.s, 0);
-    assert.ok(loss.flanks.length > 0);
-    assert.equal(m.defence.counter, counter);
+    const twoWide = scenario === 'wingbacks';
+    assert.deepEqual(
+      loss.flanks.map((q) => q.id),
+      twoWide ? [1, 2] : [2],
+    );
     assert.ok(m.transition.recover.includes(2));
-    if (counter) {
-      assert.deepEqual([m.t, m.owner.id, loss.flanks], firstLoss);
-      assert.ok(!m.squads[0].some((p) => p.assignment?.flank));
-      assert.equal(m.players[2].assignment.task, 'recover');
-      assert.equal(m.players[10].assignment.task, 'press');
-    } else if (scenario === 'backthree') {
-      firstLoss = [m.t, m.owner.id, loss.flanks];
-      assert.equal(m.players[2].assignment.task, 'press');
-      assert.equal(m.players[4].assignment.task, 'recover');
-      assert.equal(m.players[4].assignment.flank, -1);
-    } else {
-      assert.equal(loss.flanks.length, 2);
-      assert.equal(m.players[2].assignment.task, 'recover');
-      assert.equal(m.players[3].assignment.flank, 1);
-    }
+    assert.equal(m.defence.counter, false);
+    const cover = m.players[twoWide ? 3 : 4].assignment;
+    assert.equal(cover.task, 'recover');
+    assert.equal(cover.flank, twoWide ? 1 : -1);
+    if (twoWide) assert.equal(m.players[1].assignment.task, 'recover');
+    else assert.equal(m.players[2].assignment.task, 'cover');
     const t = m.transition.expires;
     while (m.t < t) m.step();
     assert.notEqual(view(m)?.flanks, loss.flanks);
   }
 });
 
+test('counterpress takes priority at the same supported turnover on either flank', () => {
+  // The natural loss can happen with no support. Hold the ball position,
+  // available runners and covering defenders fixed for this comparison.
+  for (const right of [true, false]) {
+    let firstLoss;
+    for (const transition of ['Regroup', 'Counterpress']) {
+      const { m, runner } = fixture(right);
+      m.setTactics(0, { transition });
+      at(runner, 76, right ? 7 : 61);
+      const receiver = m.players[19];
+      Object.assign(receiver, { x: 64, y: right ? 11 : 57 });
+      m.receive(receiver, null);
+      m.updateShape(true);
+      const loss = view(m);
+      assert.equal(loss.status, 'Recovering');
+      assert.equal(runner.assignment.task, 'recover');
+      assert.equal(m.defence.counter, transition === 'Counterpress');
+      if (m.defence.counter) {
+        assert.deepEqual([m.t, m.owner.id, loss.flanks], firstLoss);
+        assert.ok(!m.squads[0].some((p) => p.assignment?.flank));
+        assert.equal(m.players[right ? 10 : 6].assignment.task, 'press');
+      } else {
+        firstLoss = [m.t, m.owner.id, loss.flanks];
+        const cover = m.players[right ? 4 : 3].assignment;
+        assert.equal(cover.task, 'recover');
+        assert.equal(cover.flank, right ? -1 : 1);
+      }
+    }
+  }
+});
+
+test('a loss with two advanced wing-backs starts recovery on both flanks', () => {
+  const m = scene('wingbacks');
+  m.setTactics(0, { transition: 'Regroup', cover: 'Release both sides' });
+  at(m.players[1], 76, 61);
+  at(m.players[2], 76, 7);
+  m.receive(m.players[19], null);
+  m.updateShape(true);
+  assert.deepEqual(
+    view(m).flanks.map((f) => f.id),
+    [1, 2],
+  );
+  for (const id of [1, 2]) {
+    assert.ok(m.transition.recover.includes(id));
+    assert.equal(m.players[id].assignment.task, 'recover');
+  }
+});
 test('positioning, targeting and team decisions replay exactly with the recorder disabled', () => {
   for (const name of ['backthree', 'wingbacks', 'twinbacks']) {
     const a = scene(name),

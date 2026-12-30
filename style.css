@@ -3706,3 +3706,14 @@ dialog p.xi-note {
   color: var(--low);
   line-height: 1.4;
 }
+.movement-read > .control-read {
+  display: block;
+  border-top: 1px solid var(--line);
+  margin-top: 9px;
+  padding-top: 8px;
+}
+.control-read strong { color: var(--accent); }
+.control-read[data-outcome='stretched'] strong,
+.control-read[data-outcome='heavy'] strong { color: #ffd080; }
+.control-read[data-outcome='deflected'] strong,
+.control-read[data-outcome='spill'] strong { color: #ff9d87; }

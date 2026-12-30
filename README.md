@@ -8,7 +8,13 @@ Open **index.html** directly, or run `npm start` with Node and visit [the match]
 
 Open [Analysis at seed 2071](http://127.0.0.1:5226/?seed=2071&view=analysis), select an off-ball runner, then press **Space** to pause. Use **Shift + →** to advance one tick. With **Options** enabled, the shirt edge shows body orientation, the cyan diamond shows gaze and the violet dot shows the direction of travel. The dot disappears below walking speed when the direction becomes unstable. The Inspector reports the angles relative to the chest.
 
-Outfield players can glance back while running, slow down into a turn and plant before reversing a sprint. Defenders can face the ball while shuffling or backpedalling. A player with open shoulders can keep moving through a pass or shot. Aiming back across a run takes longer. [The movement study](validation/movement-v16.md) compares two sets of 48 matches before and after phases 0 and 1. First touch, pass weight and finishing calibration remain future work.
+Outfield players can glance back while running, slow down into a turn and plant before reversing a sprint. Defenders can face the ball while shuffling or backpedalling. A player with open shoulders can keep moving through a pass or shot. Aiming back across a run takes longer. [The movement study](validation/movement-v16.md) compares two sets of 48 matches before and after phases 0 and 1.
+
+## Watch a first touch
+
+Open [Prepare the counter at seed 2071](http://127.0.0.1:5226/?scenario=outlet&seed=2071). The drill starts paused with Eastport #7 Cruz selected. Step with **→** to 8.70 seconds, then use **Shift + →** to watch him meet the pass and bring it under control. At 9.00 seconds, **Inspector → Movement** shows a clean touch on a 22.0 m/s pass and 0.2 seconds to settle. The readout lasts up to three seconds of play.
+
+A stretched touch buys a nearby defender time to challenge. A heavy touch, deflection or lost dribble leaves the ball in play for either team unless it crosses the line. Pressure, movement, body angle, delivery and player skill all affect the outcome. See the [phase 2 results](validation/control-v16.md) or run `npm run check:touch` for paired trials. Pass weight, first-time passing and finishing calibration remain for later phases.
 
 ## Live 2D views
 
@@ -87,7 +93,7 @@ Open a scene with seed 2071. Use **→** to step 0.3 seconds at a time or **Spac
 | --- | --- |
 | [Catch or punch](http://127.0.0.1:5226/?scenario=punch) | Eastport #1 Oscar Dale punches clear. Choose **Replay**, select Dale in the Inspector and open **Player attributes and instructions → Foot & skills**. Raise **Handling** from 3 to 15, apply and play again. Dale now catches the same corner. |
 | [Contested header](http://127.0.0.1:5226/?scenario=aerial) | Watch Silva cross and Ward compete with Vale. The keeper stays back. Open **Stats → High balls → Headed shots** to inspect the direction, release speed and contact quality. |
-| [Second ball](http://127.0.0.1:5226/?scenario=outlet) | Move Eastport #4 Vale from (91, 29) to (89, 28) before starting. Fox heads Silva’s cross clear and the players compete for the loose ball. |
+| [Second ball](http://127.0.0.1:5226/?scenario=outlet) | Move Eastport #8 Stone from (78, 57) to (75, 44) before starting. Fox heads Silva’s cross clear and the players compete for the loose ball. |
 | [Shoot or pass](http://127.0.0.1:5226/?scenario=opening) | Ward finds Brooks while Vale screens the goal. Drag Eastport #4 Vale behind Ward and away from the lane before pressing Play. Compare Ward’s shot and pass choices in Inspector. |
 
 **Stats → High balls** shows who challenged, where the keeper planned to go and where the ball was actually met. Try a [full match with keeper decisions](http://127.0.0.1:5226/?minutes=90&seed=2071&speed=max&map=keeper), a [header review](http://127.0.0.1:5226/?minutes=90&seed=2071&speed=max&map=headers) or a [shot map](http://127.0.0.1:5226/?minutes=90&seed=2071&speed=max&map=shots). These links open the report at full-time. See the [1.0 validation report](validation/finishing-v10.md) for the comparison with 0.9 and the new test seeds.
@@ -137,7 +143,7 @@ Each link opens a paused scene with seed 2071. Press **Space** to play, or **Rig
 | Scene | What to watch |
 | --- | --- |
 | [Trade places on the right](http://127.0.0.1:5226/?scenario=exchange) | Watch #8 Brooks wait for #7 Silva to move inside. After five steps, Brooks can go around him with #6 Costa covering. Drag a defender into the outside lane before the first step to block the exchange. |
-| [Prepare the counter](http://127.0.0.1:5226/?scenario=outlet) | Follow Eastport #7 Cruz while Northbridge attack. Mori intercepts Ward’s cutback and finds Cruz. After 13 seconds, open **Stats → Pass map**, select Eastport and set **Show** to **Outlet passes**. |
+| [Prepare the counter](http://127.0.0.1:5226/?scenario=outlet) | Follow Eastport #7 Cruz while Northbridge attack. Moss intercepts Reed’s cross and finds Cruz. After 13 seconds, open **Stats → Pass map**, select Eastport and set **Show** to **Outlet passes**. |
 | [Contest a floated cross](http://127.0.0.1:5226/?scenario=aerial) | After ten steps open **Stats → High balls** and expand Ward’s header. Replay with a low cross, a different preferred foot for Silva or a lower jumping reach for Ward. |
 | [Play to the target forward](http://127.0.0.1:5226/?scenario=knockdown) | Rhodes plays over the press. Watch #9 Ward meet the ball and #8 Brooks come underneath. The pass map records both the lofted pass and the headed layoff. |
 
@@ -269,7 +275,7 @@ Replay records player positions, facing, cards, ball movement and who sent each 
 - **replay.js** records a rolling 12-second visual buffer and builds interpolated snapshot views for the replay player. It never mutates or advances a match.
 - Run `npm run check:graphics` to compare projected positions to the engine at 744 and 353 px. The script also compares the old shirt layout and checks label placement using estimated font metrics. Pass a seed with `npm run check:graphics -- 2085`.
 - Run `npm run check:movement` for isolated turning, gaze and jockey trials. `npm run check:realism -- --start 2071 --count 1` prints JSON for a full club match. See the [measurement definitions and results](validation/movement-v16.md).
-- Run `npm test` for all eighteen suites. `npm run benchmark:finishing` prints the 156-match comparison without changing saved samples. `npm run benchmark:pieces` runs the earlier 108-fixture schedule with the current engine. `npm run check:restarts` replays 48 lab matches and counts shots from restarts and their follow-ups.
+- Run `npm test` for the full suite. `npm run benchmark:finishing` prints the 156-match comparison without changing saved samples. `npm run benchmark:pieces` runs the earlier 108-fixture schedule with the current engine. `npm run check:restarts` replays 48 lab matches and counts shots from restarts and their follow-ups.
 - `npm run benchmark:planning` runs the 84-match comparison. `npm run check:familiarity` repeats the 12 swapped fixtures with and without differences in positional familiarity.
 - `npm run check:execution` compares high and low crosses. `npm run benchmark:execution` adds 12 specialist fixtures to the 60-match role check.
 - `npm run check:roles` compares the role examples and two matched full fixtures. `npm run benchmark:roles` runs the 60-match check. `npm run benchmark:realism` runs twelve matches. `npm run study` writes the larger study to separate 1.1 files. The [tactical](validation/tactics.md) and [defensive](validation/defence.md) studies document earlier versions. Node 26 was used for testing.

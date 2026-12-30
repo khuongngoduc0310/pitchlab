@@ -273,9 +273,8 @@ test('the target meets a direct pass and the supporting player controls the head
 });
 
 test('a defensive header keeps the ball live and records the actual second-ball winner exactly once', () => {
-  // Use the original high defensive line for the clearance variant. Vale
-  // starts deeper in the open-counter demonstration.
-  const m = fixture('outlet', { positions: { 14: [89, 28] } });
+  // Stone holds a central position, leaving Silva room to cross early.
+  const m = fixture('outlet', { positions: { 18: [75, 44] } });
   next(m, () => m.ball.flight?.second, 10);
   const row = m.ball.flight.second;
   assert.equal(row.outcome, 'Headed clearance');

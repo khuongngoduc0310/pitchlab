@@ -781,6 +781,43 @@
       'movementDirections',
       'From body · Look ' + relative(movement.look) + ' · Travel ' + relative(movement.travel),
     );
+    const control = p.lastControl;
+    const outcomes = {
+      clean: 'Clean control',
+      stretched: 'Stretched touch',
+      heavy: 'Heavy touch',
+      deflected: 'Deflected touch',
+      spill: 'Lost control',
+    };
+    const contexts = { ground: 'Ground reception', cushion: 'Aerial cushion', dribble: 'Dribble touch' };
+    const recent =
+      control &&
+      Number.isFinite(control.t) &&
+      match.t >= control.t &&
+      match.t - control.t < 3 &&
+      !match.stop &&
+      !match.restartKick &&
+      !match.ended &&
+      !!outcomes[control.outcome];
+    $('controlRead').hidden = !recent;
+    if (recent) {
+      $('controlRead').dataset.outcome = control.outcome;
+      show('controlOutcome', outcomes[control.outcome]);
+      const detail = [contexts[control.context] || 'Ball touch'];
+      if (Number.isFinite(control.pace))
+        detail.push(
+          control.pace.toFixed(1) +
+            (control.context === 'dribble' ? ' m/s running speed' : ' m/s ball speed'),
+        );
+      if (
+        Number.isFinite(control.delay) &&
+        control.delay >= 0.05 &&
+        control.outcome !== 'spill' &&
+        control.outcome !== 'deflected'
+      )
+        detail.push(control.delay.toFixed(1) + ' s to settle');
+      show('controlDetail', detail.join(' · '));
+    }
   }
   function update(force = false) {
     if (match.ended && running) changePlay(false);

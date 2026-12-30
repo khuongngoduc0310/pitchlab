@@ -64,9 +64,77 @@ function simulate(root, seed, minutes) {
     pressedLosses: 0,
     fastLosses: 0,
     fastPressedLosses: 0,
+    dribbleSpills: 0,
+    loosePickups: 0,
+    pickupSnaps: 0,
+    delayedSnapReceipts: 0,
+    delayedSnaps: 0,
+    delayedSnapMetres: 0,
   };
+  // Flat counters keep totals and per-match aggregation compatible with older reports.
+  const contactGroups = ['groundFriendly', 'groundRival', 'cushion'];
+  const outcomes = ['clean', 'stretched', 'heavy', 'deflected'];
+  for (const group of contactGroups) {
+    for (const key of [
+      'Attempts',
+      'Delay',
+      'Pressed',
+      'PressureSeconds',
+      'PlayerSpeed',
+      'BallSpeed',
+      ...outcomes,
+    ])
+      v[group + key] = 0;
+  }
   const pressed = (p) => m.onField[1 - p.s].some((q) => (q.x - p.x) ** 2 + (q.y - p.y) ** 2 < 9);
   const pressuredFlights = new WeakSet();
+  if (typeof m.resolveTouch === 'function') {
+    const resolveTouch = m.resolveTouch;
+    m.resolveTouch = function (p, f, context, ...args) {
+      const group =
+        context === 'cushion'
+          ? 'cushion'
+          : context === 'ground'
+            ? (this.players[f?.from]?.s ?? this.side) === p.s
+              ? 'groundFriendly'
+              : 'groundRival'
+            : null;
+      const pressure = group && pressed(p);
+      const playerSpeed = Math.hypot(p.vx, p.vy);
+      const ballSpeed = Math.hypot(this.ball.vx, this.ball.vy);
+      const result = resolveTouch.call(this, p, f, context, ...args);
+      if (group && outcomes.includes(result?.outcome)) {
+        v[group + 'Attempts']++;
+        v[group + result.outcome]++;
+        v[group + 'Delay'] += Number.isFinite(result.delay) ? result.delay : 0;
+        v[group + 'Pressed'] += +pressure;
+        if (pressure && Number.isFinite(result.delay)) v[group + 'PressureSeconds'] += result.delay;
+        v[group + 'PlayerSpeed'] += playerSpeed;
+        v[group + 'BallSpeed'] += ballSpeed;
+      }
+      return result;
+    };
+  }
+  // Arm after receive returns so the immediate touch is excluded. Count at most
+  // one later jump for each controlled pass, even if subsequent syncs jump.
+  let recentReceipt = null;
+  const syncBall = m.syncBall;
+  m.syncBall = function (...args) {
+    const watch =
+      recentReceipt && this.ball.owner === recentReceipt.id && this.t - recentReceipt.at <= 0.4 + 1e-8;
+    const x = this.ball.x,
+      y = this.ball.y;
+    const result = syncBall.apply(this, args);
+    if (watch && !recentReceipt.counted) {
+      const jump = Math.hypot(this.ball.x - x, this.ball.y - y);
+      if (jump > 1) {
+        recentReceipt.counted = true;
+        v.delayedSnaps++;
+        v.delayedSnapMetres += jump;
+      }
+    }
+    return result;
+  };
   function lowContact(p, f) {
     if (
       f?.kind !== 'pass' ||
@@ -84,13 +152,24 @@ function simulate(root, seed, minutes) {
   const streak = new Uint16Array(m.players.length);
   const possession = new Int8Array(m.players.length).fill(-1);
   const receive = m.receive;
-  m.receive = function (p, f, restart, immediate) {
+  m.receive = function (p, f, restart, immediate, ...controls) {
     const teammatePass = f?.kind === 'pass' && this.players[f.from]?.s === p.s;
     const low = !restart && !immediate && lowContact(p, f);
     const bx = this.ball.x,
       by = this.ball.y;
     const beforeOwner = this.ball.owner;
-    const result = receive.call(this, p, f, restart, immediate);
+    // The same player can redirect a pass and win back a deflection within
+    // 0.4 s. Close the first observation before the new syncBall call.
+    recentReceipt = null;
+    const result = receive.call(this, p, f, restart, immediate, ...controls);
+    if (f?.kind === 'loose' && !restart && p.n !== 1 && this.ball.owner === p.id && beforeOwner !== p.id) {
+      v.loosePickups++;
+      if (Math.hypot(this.ball.x - bx, this.ball.y - by) >= 1) v.pickupSnaps++;
+    }
+    if (f?.kind === 'pass' && !restart && !immediate && this.ball.owner === p.id && beforeOwner !== p.id) {
+      recentReceipt = { id: p.id, at: this.t, counted: false };
+      v.delayedSnapReceipts++;
+    }
     if (teammatePass && this.ball.owner === p.id && beforeOwner !== p.id) {
       v.completed++;
       if (pressuredFlights.has(f)) v.pressedCompleted++;
@@ -164,7 +243,12 @@ function simulate(root, seed, minutes) {
       v.heavyTouches++;
       const low = lowContact(p, this.ball.flight);
       if (low) v[low + 'Losses']++;
+    } else if (typeof label === 'string' && label.includes('deflects the pass')) {
+      v.deflections++;
+      const low = lowContact(p, this.ball.flight);
+      if (low) v[low + 'Losses']++;
     } else if (typeof label === 'string' && label.includes('cuts out the pass')) v.deflections++;
+    if (typeof label === 'string' && label.includes('loses control on the dribble')) v.dribbleSpills++;
     return rebound.call(this, p, vx, vy, label, kind);
   };
   const whistle = m.whistle;
@@ -250,6 +334,21 @@ function rates(v) {
     passCompletion: ratio(v.completed, v.passes),
     quickPassFraction: ratio(v.normalPassQuick, v.normalPasses),
     snapFraction: ratio(v.lowSnaps, v.lowReceipts),
+    pickupSnapFraction: ratio(v.pickupSnaps, v.loosePickups),
+    delayedSnapFraction: ratio(v.delayedSnaps, v.delayedSnapReceipts),
+    ...Object.fromEntries(
+      ['groundFriendly', 'groundRival', 'cushion'].flatMap((group) => [
+        ...['clean', 'stretched', 'heavy', 'deflected', 'Pressed'].map((outcome) => [
+          group + outcome + 'Fraction',
+          ratio(v[group + outcome], v[group + 'Attempts']),
+        ]),
+        [group + 'MeanDelay', ratio(v[group + 'Delay'], v[group + 'clean'] + v[group + 'stretched'])],
+        ...['PlayerSpeed', 'BallSpeed'].map((key) => [
+          group + 'Mean' + key,
+          ratio(v[group + key], v[group + 'Attempts']),
+        ]),
+      ]),
+    ),
     meanPassWait: ratio(v.passWaitSeconds, v.launchesPass),
     meanShotWait: ratio(v.shotWaitSeconds, v.launchesShot),
     runningPassFraction: ratio(v.movingNormalPasses, v.normalPasses),

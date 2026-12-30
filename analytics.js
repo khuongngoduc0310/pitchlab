@@ -161,7 +161,8 @@
         // Contact ends the pass. Wait for control or a restart to decide
         // whether the passing team actually lost the ball.
         this.loosePass = this.pending;
-        this.finish(m, by.s === m.side ? 'Heavy touch' : 'Deflected', by.id);
+        const glancing = by.lastControl?.t === m.t && by.lastControl.outcome === 'deflected';
+        this.finish(m, by.s === m.side && !glancing ? 'Heavy touch' : 'Deflected', by.id);
       }
       this.lastPass = null;
     }

@@ -2118,13 +2118,13 @@
           10: [74, 11],
           12: [87, 16],
           13: [78, 54],
-          // Start Vale a couple of metres deeper so the counter drill can
-          // develop through the cutback before Eastport look for Cruz.
-          14: [91, 29],
+          14: [89, 28],
           15: [88, 40],
           16: [78, 36],
           17: [57, 11],
-          18: [75, 44],
+          // Stone doubles up on Silva. Switching play exposes the far
+          // flank where Cruz has stayed high for the first pass out.
+          18: [78, 57],
           19: [64, 29],
           20: [63, 42],
           21: [74, 58],

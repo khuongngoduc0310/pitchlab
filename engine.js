@@ -255,7 +255,7 @@
   }
   // Work in the player's frame. A pass across the body can require a
   // weaker foot or a longer setup. Crosses depend on the approach flank.
-  function execution(p, target, kind, pressure = 0) {
+  function execution(p, target, kind, pressure = 0, controlStrain = 0) {
     const direction = Math.atan2(target.y - p.y, target.x - p.x);
     const angle = wrapAngle(direction - p.facing);
     const turn = Math.abs(angle) / Math.PI;
@@ -265,7 +265,8 @@
     const foot = preferred && p.foot !== 'Either' ? p.foot : lateral < 0 ? 'Left' : 'Right';
     const weak = p.foot !== 'Either' && foot !== p.foot;
     const penalty = weak ? (20 - p.weakFoot) / 19 : 0;
-    const strain = turn * (1.15 - p.agility * 0.032) * (0.55 + pressure) + penalty * (cross ? 0.8 : 0.45);
+    const strain =
+      turn * (1.15 - p.agility * 0.032) * (0.55 + pressure) + penalty * (cross ? 0.8 : 0.45) + controlStrain;
     const delay = turn * (0.33 - 0.011 * p.technique) + penalty * 0.05;
     const modifier =
       (cross ? (p.crossing - 14) * 0.62 : 0) +
@@ -278,6 +279,7 @@
     return action.foot + ' foot' + (action.weak ? ' (weaker)' : '') + ' · ' + action.angle + '° turn';
   }
   function resetMotion(p, facing = p.facing) {
+    p.trap = p.lastControl = null;
     p.vx = p.vy = p.turnRate = 0;
     p.plantTime = 0;
     p.facing = p.lookAngle = facing;
@@ -476,6 +478,8 @@
       plantTime: 0,
       motionMode: 'set',
       setForRestart: false,
+      trap: null,
+      lastControl: null,
       x: 0,
       y: 0,
       vx: 0,
@@ -524,6 +528,9 @@
     let best = 50;
     for (const q of players) if (q !== exclude) best = Math.min(best, dist(p, q));
     return best;
+  }
+  function receptionPressure(m, p) {
+    return clamp((4 - nearest(p, m.onField[1 - p.s])) / 3.25, 0, 1);
   }
   // Inspect nine paths between the posts. A defender can close several adjacent
   // paths. The keeper influences placement separately from outfield obstruction.
@@ -1158,7 +1165,138 @@
       start.readyAt = this.t + 1.05;
       this.event(this.teamNames[side] + ' kick off', side, 'start');
     }
-    receive(p, flight, restart = false, immediate = false) {
+    // The receiver can see the source of an incoming pass when facing
+    // against its velocity. Running with it reduces the relative impact.
+    touchProfile(p, f, context = 'ground', duel = null) {
+      const b = this.ball;
+      const pressure = receptionPressure(this, p);
+      const pace = Math.hypot(b.vx, b.vy);
+      const dx = pace > 0.1 ? b.vx / pace : 0,
+        dy = pace > 0.1 ? b.vy / pace : 0;
+      const blind = (1 + dx * Math.cos(p.facing) + dy * Math.sin(p.facing)) / 2;
+      const stride = Math.hypot(p.vx, p.vy) / 8;
+      const flow = (p.vx * dx + p.vy * dy) / 8;
+      const speed = clamp((pace - 7) / 18, 0, 1.25);
+      const reach = clamp((dist(b, p) - 0.7) / 0.7, 0, 1);
+      const height = clamp(b.z / 2, 0, 1.25);
+      const cushion = context === 'cushion';
+      const crossing = !!f.decision?.crossing;
+      const skill = (p.firstTouch * 0.5 + p.technique * 0.3 + p.composure * 0.2 - 13) / 10;
+      const load =
+        0.045 +
+        speed * (0.34 + 0.17 * blind) +
+        0.2 * pressure +
+        0.17 * stride -
+        0.105 * flow +
+        0.12 * (1 - p.energy) +
+        0.09 * reach +
+        0.15 * height +
+        (crossing ? 0.05 : 0) +
+        (cushion ? 0.06 : 0) +
+        (duel?.contested ? 0.08 : 0);
+      const difficulty = clamp(load * (1 - 0.52 * skill), 0.02, 1.35);
+      // A defender who reaches the lane may still only get a foot to the ball.
+      const rival = p.s !== this.side;
+      const interception = rival ? 0.27 + 0.2 * difficulty + (crossing ? 0.09 : 0) : 0;
+      const loss = clamp(0.0025 + 0.126 * difficulty * difficulty + interception, 0, 0.83);
+      const stretch = (1 - loss) * clamp(0.012 + 0.42 * difficulty ** 1.45, 0, 0.82);
+      return { pressure, pace, difficulty, loss, stretch, height, rival };
+    }
+    resolveTouch(p, f, context = 'ground', duel = null, profile = this.touchProfile(p, f, context, duel)) {
+      const { pressure, pace, difficulty, loss, stretch, height, rival } = profile;
+      const roll = this.actionRolls.reception[p.id]();
+      const severity = (roll - (1 - loss)) / loss;
+      const outcome =
+        roll >= 1 - loss
+          ? rival || severity >= 0.76
+            ? 'deflected'
+            : 'heavy'
+          : roll >= 1 - loss - stretch
+            ? 'stretched'
+            : 'clean';
+      const delay =
+        outcome === 'clean'
+          ? 0.135 + difficulty * 0.13 + height * 0.19
+          : outcome === 'stretched'
+            ? 0.335 + difficulty * 0.23 + height * 0.19
+            : 0;
+      return {
+        t: this.t,
+        context,
+        outcome,
+        delay,
+        pressure,
+        pace,
+        difficulty,
+        severity: Math.max(0, severity),
+      };
+    }
+    // Retain the original contact position. Exponential drag makes the
+    // remaining travel converge to the intended loose-ball distance.
+    knockOn(p, dx, dy, distance, label) {
+      const b = this.ball;
+      const x = p.x + dx * distance,
+        y = p.y + dy * distance;
+      const drag = 0.092;
+      this.rebound(p, ((x - b.x) * drag) / STEP, ((y - b.y) * drag) / STEP, label, 'play');
+      Object.assign(b.flight, { x, y, rollDrag: drag, peak: 0.11 });
+    }
+    controlPass(p, f, context, duel = null, profile = undefined) {
+      const contact = this.resolveTouch(p, f, context, duel, profile);
+      const rival = p.s !== this.side;
+      p.previous = rival ? null : f.from;
+      if (contact.outcome === 'clean' || contact.outcome === 'stretched') {
+        this.receive(p, f, false, false, contact);
+        return;
+      }
+      p.lastControl = contact;
+      p.previous = null;
+      p.thinkAt = this.t;
+      const b = this.ball,
+        severity = contact.severity;
+      const incoming = contact.pace > 0.1 ? Math.atan2(b.vy, b.vx) : p.facing;
+      const side = b.y < H / 2 ? -1 : 1;
+      if (contact.outcome === 'heavy') {
+        const angle = incoming + (severity - 0.38) * 1.25;
+        this.knockOn(
+          p,
+          Math.cos(angle),
+          Math.sin(angle),
+          1.45 + severity * 1.95,
+          p.last + ' takes a heavy touch',
+        );
+      } else if (rival) {
+        // An intervention can block a pass without giving the defender
+        // possession. In front of goal, direct it away from the centre.
+        const deep = local(p.s, p).x < 20;
+        const vx = deep ? (p.s ? -1 : 1) * (6 + severity * 8) : b.vx * (severity - 0.35);
+        this.rebound(p, vx, b.vy * 0.4 + side * (10 + severity * 10), p.last + ' cuts out the pass', 'play');
+      } else {
+        const angle = incoming + side * (0.56 + (severity - 0.76) * 3.2);
+        const pace = clamp(contact.pace * 0.46, 4, 13);
+        this.rebound(
+          p,
+          Math.cos(angle) * pace,
+          Math.sin(angle) * pace,
+          p.last + ' deflects the pass',
+          'play',
+        );
+      }
+      if (duel) {
+        duel.outcome = 'Loose header';
+        b.flight.second = duel;
+      }
+    }
+    spillDribble(p, dx, dy, severity) {
+      const pace = Math.hypot(p.vx, p.vy);
+      const pressure = receptionPressure(this, p);
+      p.lastControl = { t: this.t, context: 'dribble', outcome: 'spill', delay: 0, pace, pressure };
+      this.knockOn(p, dx, dy, 2.1 + 0.9 * severity, p.last + ' loses control on the dribble');
+      this.ball.flight.lostBy = p.id;
+      p.touch = p.trap = null;
+      p.thinkAt = this.t;
+    }
+    receive(p, flight, restart = false, immediate = false, control = null) {
       if (p.sentOff) return;
       if (this.owner?.setForRestart) this.owner.setForRestart = false;
       p.setForRestart = false;
@@ -1257,11 +1395,30 @@
       for (const d of this.active) if (d.commit) defensive.abort(this, d);
       this.ball.owner = p.id;
       p.touch = null;
+      p.lastControl = control;
+      // Keep the actual point of contact, including the height of a cushion.
+      // The foot takes the ball in over the following live ticks.
+      // A loose-ball recovery already won the race. Cushion it at the
+      // recovery point without rolling another pass or crediting a reception.
+      const pickup = flight?.kind === 'loose' && p.n !== 1 && !immediate && !restart;
+      const delay = control?.delay ?? (pickup ? 0.16 + this.ball.z * 0.115 : 0);
+      p.trap =
+        delay > 0
+          ? {
+              dx: this.ball.x - p.x,
+              dy: this.ball.y - p.y,
+              z: this.ball.z,
+              vx: this.ball.vx - p.vx,
+              vy: this.ball.vy - p.vy,
+              delay,
+              until: this.t + delay,
+            }
+          : null;
       p.receivedAt = this.t;
       this.replan = true;
       if (changed) this.lastPassBack = false;
       this.ball.flight = null;
-      this.ball.z = 0;
+      if (!p.trap) this.ball.z = 0;
       this.lastTouch = p.id;
       p.touches++;
       p.thinkAt = this.t;
@@ -1270,8 +1427,7 @@
       const wait = recovery === 'Counterattack' ? 0.78 : recovery === 'Secure possession' ? 1.18 : 1;
       const time = clamp((nearest(p, this.onField[1 - p.s]) - 2) / 8, 0, 1);
       const scan = p.n === 1 ? 2.4 : time * (local(p.s, p).x < 70 ? 1.35 : 0.32);
-      const settling =
-        flight?.kind === 'pass' ? (15 - p.firstTouch) * 0.012 + (15 - p.composure) * (1 - time) * 0.01 : 0;
+      const settling = control ? control.delay - 0.15 : 0;
       p.readyAt =
         this.t +
         (0.38 + scan + settling + (20 - p.control) * 0.038 + this.rolls[p.id]() * 0.35) *
@@ -1279,6 +1435,8 @@
           wait *
           (1 - lateUrgency(this, p.s) * 0.14);
       p.pressUntil = this.t + 0.085 + (p.control / 20) * 0.05;
+      if (p.trap) p.readyAt = Math.max(p.readyAt, p.trap.until);
+      if (control?.outcome === 'stretched') p.pressUntil = this.t + STEP;
       if (!immediate) this.syncBall();
     }
     syncBall() {
@@ -1688,6 +1846,13 @@
       const rivals = this.onField[1 - s],
         goal = world(s, 104, 34);
       const pressure = clamp(1 - nearest(p, rivals) / 6, 0, 1);
+      // A rushed follow-up inherits the difficulty of the touch. A player
+      // who waits or takes a carry can recover their balance first.
+      const controlStrain =
+        p.lastControl?.outcome === 'stretched'
+          ? (0.16 + p.lastControl.difficulty * 0.18) *
+            clamp(1 - (this.t - p.lastControl.t) / (p.lastControl.delay + 0.35), 0, 1)
+          : 0;
       const ip = p.ip;
       const late = lateUrgency(this, s) * 0.055;
       // A target with a defender at their back can play a short return or
@@ -1785,7 +1950,7 @@
         if (intoSpace && !route) dest.x = clamp(dest.x + (s ? -1 : 1) * Math.min(2.1, d * 0.09), 1, W - 1);
         const yGain = Math.abs(qm.y - 34) - Math.abs(a.y - 34);
         const margin = (route ? route.margin : passWindow(p, dest, rivals, speed)) + decisionNoise() * 0.025;
-        const body = execution(p, dest, crossing ? 'cross' : 'pass', pressure);
+        const body = execution(p, dest, crossing ? 'cross' : 'pass', pressure, controlStrain);
         const clearance = nearest(dest, rivals);
         const bypass =
           !restart &&
@@ -1981,7 +2146,7 @@
         if (a.x > 73 && dist(p, goal) < 31) {
           const view = shotView(p, rivals, this.ball);
           const { xG, range, visible, outside } = view;
-          const body = execution(p, goal, 'shot', pressure);
+          const body = execution(p, goal, 'shot', pressure, controlStrain);
           const preference =
             ip.shoot * (outside ? 1 : range < 11 ? 0.18 : 0.52) +
             (outside && p.trait === 'Tries long shots' ? 7 : 0);
@@ -2135,7 +2300,6 @@
       } else {
         p.thinkAt = Infinity;
         p.readyAt = Math.max(p.readyAt, this.t + 0.13 + rng() * 0.18);
-        if (picked.type === 'shot') p.readyAt = Math.min(p.readyAt, this.t + 0.46);
         if (!kick && !restart && picked.body) {
           p.readyAt += picked.body.delay;
           // Readiness and braking run concurrently. Schedule this once so
@@ -2143,6 +2307,7 @@
           if (!g) p.readyAt = Math.max(p.readyAt, this.t + kickSetup(p, picked.body));
         }
       }
+      if (p.trap) p.readyAt = Math.max(p.readyAt, p.trap.until);
       if (scanRuns) Runs.picked(this, p, picked);
       this.history.unshift({
         t: this.t,
@@ -2280,6 +2445,7 @@
     }
     launch(p) {
       p.setForRestart = false;
+      p.trap = null;
       const o = p.plan,
         b = this.ball,
         rng = this.physics;
@@ -2493,6 +2659,7 @@
       const b = this.ball;
       if (b.flight?.restartEntry) b.flight.restartEntry.outcome = label;
       this.analytics?.loose(this, from);
+      b.owner = null;
       b.vx = vx;
       b.vy = vy;
       b.exposure = 1;
@@ -2761,8 +2928,6 @@
       }
       const quality = Finishing.contact(p, b, f, won, defence);
       row.contact = quality;
-      const touch = clamp(0.48 + 0.48 * quality.quality + 0.008 * (p.heading - 12), 0.32, 0.96);
-      if (this.physics() > touch) return clear('Loose header');
       // A controlled header completes the original ball at the contact point.
       // Start a fresh shot or pass there without taking a ground touch first.
       const near = local(s, b),
@@ -2828,16 +2993,23 @@
           ),
         );
       }
+      const cushion = this.touchProfile(p, f, 'cushion', row);
       options.push(
         opt(
           'control',
           'Cushion the high ball',
-          65 + (p.firstTouch - 14) * 0.7 - (contested ? 5 : 0),
+          71 - cushion.stretch * 23 - cushion.loss * 50,
           point(p.x, p.y),
           'Bring the ball down and shield it while the next passing angle opens.',
         ),
       );
       const chosen = this.choose(p, options, 3.1, true);
+      // Only a redirected header uses heading contact quality. A cushion
+      // gets one reception roll, after the player has chosen to control it.
+      if (chosen.type !== 'control') {
+        const touch = clamp(0.48 + 0.48 * quality.quality + 0.008 * (p.heading - 12), 0.32, 0.96);
+        if (this.physics() > touch) return clear('Loose header');
+      }
       p.previous = f.from;
       row.outcome =
         chosen.type === 'shot'
@@ -2855,8 +3027,11 @@
       });
       this.history.length = Math.min(40, this.history.length);
       this.event(prefix + ' · ' + chosen.label, s, 'play');
-      this.receive(p, f, false, chosen.type !== 'control');
-      if (chosen.type === 'control') return true;
+      if (chosen.type === 'control') {
+        this.controlPass(p, f, 'cushion', row, cushion);
+        return true;
+      }
+      this.receive(p, f, false, true);
       Object.assign(b, contact);
       p.plan = chosen;
       if (chosen.type === 'shot') stats.headedShots++;
@@ -2895,7 +3070,10 @@
         // A paused map can be opened before the shot reaches its destination.
         f.log.end = { x: b.x, y: b.y, z: b.z };
       }
-      if (f.age > f.duration) {
+      if (f.rollDrag) {
+        b.vx *= 1 - f.rollDrag;
+        b.vy *= 1 - f.rollDrag;
+      } else if (f.age > f.duration) {
         b.vx *= 0.97;
         b.vy *= 0.97;
       }
@@ -2948,7 +3126,7 @@
       let candidate = null,
         best = Infinity;
       for (const p of this.active) {
-        if ((p.id === f.from && f.age < 0.55) || f.missed.has(p.id)) continue;
+        if ((p.id === f.from && f.age < (f.rollDrag ? 0.24 : 0.55)) || f.missed.has(p.id)) continue;
         if (f.kind === 'loose' && p.recoverUntil > this.t) continue;
         const keeper = p.n === 1 && local(p.s, p).x < 16.5 && Math.abs(p.y - 34) < 20;
         if (b.z > (keeper ? 2.65 : jumpHeight(p, f.age))) continue;
@@ -2969,37 +3147,8 @@
       }
       if (candidate) {
         if (f.kind === 'pass' && candidate.n !== 1) {
-          const rival = candidate.s !== this.side;
-          const pace = Math.hypot(b.vx, b.vy);
-          const difficulty =
-            (20 - candidate.firstTouch) * 0.005 +
-            Math.max(0, pace - 16) * 0.005 +
-            (rival ? 0.42 : 0) +
-            (f.decision?.crossing ? (rival ? 0.21 : 0.35) : 0) +
-            b.z * 0.07;
-          if (this.physics() > 1 - difficulty && (rival || candidate.id === f.to)) {
-            // A stretched interception or poor first touch leaves a live ball.
-            // Bias defensive clearances toward the nearer touchline.
-            const dir = b.y < 34 ? -1 : 1;
-            const nearGoal =
-              rival &&
-              local(candidate.s, candidate).x < 20 &&
-              this.physics() < (f.decision?.crossing ? 0.64 : 0.36);
-            const side = rival ? dir * (11 + this.physics() * 11) : (this.physics() - 0.5) * 11;
-            const vx = nearGoal
-              ? (candidate.s ? 1 : -1) * (6 + this.physics() * 8)
-              : rival
-                ? b.vx * (this.physics() * 1.1 - 0.37)
-                : b.vx * 0.4;
-            this.rebound(
-              candidate,
-              vx,
-              b.vy * 0.44 + side,
-              candidate.last + (rival ? ' cuts out the pass' : ' takes a heavy touch'),
-              'play',
-            );
-            return;
-          }
+          this.controlPass(candidate, f, 'ground');
+          return;
         }
         candidate.previous = f.kind === 'pass' && candidate.s === this.side ? f.from : null;
         this.receive(candidate, f);
@@ -3253,7 +3402,7 @@
         if (!this.owner.plan?.penalty) this.syncBall();
         this.tackle();
         const p = this.owner;
-        if (p?.plan && this.t >= p.readyAt && ['pass', 'shot'].includes(p.plan.type)) {
+        if (p?.plan && !p.trap && this.t >= p.readyAt && ['pass', 'shot'].includes(p.plan.type)) {
           const view = p.plan.view;
           if (view && view.visible > 0.38 && shotView(p, this.onField[1 - p.s], this.ball).visible < 0.12)
             this.onBall(p);
