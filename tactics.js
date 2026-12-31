@@ -1842,7 +1842,7 @@
         'Build a back three',
         'Follow Hart as Rhodes moves across. Hale waits for cover before advancing on the left.',
         3,
-        { 1: [41, 58], 3: [35, 41], 6: [52, 54], 7: [50, 39], 19: [43, 29], 20: [43, 44] },
+        { 1: [41, 58], 3: [35, 41], 6: [52, 54], 7: [50, 39], 19: [43, 29], 20: [43, 49] },
       ),
       example: { attacking: { 1: { roles: { RB: 'Inverted full-back' } } } },
       focus: 1,
@@ -2124,7 +2124,7 @@
           17: [57, 11],
           // Stone doubles up on Silva. Switching play exposes the far
           // flank where Cruz has stayed high for the first pass out.
-          18: [78, 57],
+          18: [77, 56],
           19: [64, 29],
           20: [63, 42],
           21: [74, 58],

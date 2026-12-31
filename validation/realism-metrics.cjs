@@ -4,6 +4,22 @@
 const { Worker, isMainThread, workerData, parentPort } = require('node:worker_threads');
 const path = require('node:path');
 
+const passCohorts = [
+  'passUnder12',
+  'pass12to25',
+  'passOver25',
+  'weightSoft',
+  'weightNormal',
+  'weightDriven',
+  'weightLofted',
+  'weightUnspecified',
+  'oneTouch',
+  'weightOver',
+  'weightUnder',
+  'weightAccurate',
+];
+const passOutcomes = ['Completed', 'Intercepted', 'Heavy', 'Deflected', 'Dead'];
+
 function simulate(root, seed, minutes) {
   const { Match, STEP } = require(path.join(root, 'engine.js'));
   const m = new Match({ seed, minutes, analytics: false });
@@ -70,7 +86,70 @@ function simulate(root, seed, minutes) {
     delayedSnapReceipts: 0,
     delayedSnaps: 0,
     delayedSnapMetres: 0,
+    weightErrorSamples: 0,
+    weightErrorSum: 0,
+    weightAbsoluteError: 0,
+    directionErrorSamples: 0,
+    directionAbsoluteError: 0,
+    interceptionAttempts: 0,
+    interceptionContacts: 0,
+    interceptionPossessions: 0,
+    interceptionProbability: 0,
   };
+  for (const group of passCohorts) {
+    for (const key of ['Passes', ...passOutcomes]) v[group + key] = 0;
+  }
+  const passTags = new WeakMap();
+  const interceptionFlights = new WeakSet();
+  function finishPass(f, outcome) {
+    const tag = f && passTags.get(f);
+    if (!tag || tag.finished) return;
+    tag.finished = true;
+    for (const group of tag.groups) v[group + outcome]++;
+  }
+  function tagPass(f, o) {
+    // Prefer the intended endpoint so execution error cannot move a pass
+    // between distance cohorts. Older builds expose only the flight endpoint.
+    const end = f.projected || f;
+    const distance = Math.hypot(end.x - f.startX, end.y - f.startY);
+    const weight = ['Soft', 'Normal', 'Driven', 'Lofted'].includes(o.weight) ? o.weight : 'Unspecified';
+    const groups = [
+      distance < 12 ? 'passUnder12' : distance <= 25 ? 'pass12to25' : 'passOver25',
+      'weight' + weight,
+    ];
+    if (o.oneTouch) groups.push('oneTouch');
+    if (Number.isFinite(f.weightError)) {
+      v.weightErrorSamples++;
+      v.weightErrorSum += f.weightError;
+      v.weightAbsoluteError += Math.abs(f.weightError);
+      groups.push(f.weightError >= 1 ? 'weightOver' : f.weightError <= -1 ? 'weightUnder' : 'weightAccurate');
+    }
+    if (Number.isFinite(f.directionError)) {
+      v.directionErrorSamples++;
+      v.directionAbsoluteError += Math.abs(f.directionError);
+    }
+    passTags.set(f, { groups, finished: false });
+    for (const group of groups) v[group + 'Passes']++;
+  }
+  if (typeof m.interceptChance === 'function') {
+    const interceptChance = m.interceptChance;
+    m.interceptChance = function (p, f, ...args) {
+      const chance = interceptChance.call(this, p, f, ...args);
+      if (f?.kind === 'pass' && p.s !== this.side && p.n !== 1) {
+        v.interceptionAttempts++;
+        if (Number.isFinite(chance)) v.interceptionProbability += chance;
+      }
+      return chance;
+    };
+    const controlPass = m.controlPass;
+    m.controlPass = function (p, f, context, ...args) {
+      if (f?.kind === 'pass' && p.s !== this.side && p.n !== 1 && context === 'ground') {
+        v.interceptionContacts++;
+        interceptionFlights.add(f);
+      }
+      return controlPass.call(this, p, f, context, ...args);
+    };
+  }
   // Flat counters keep totals and per-match aggregation compatible with older reports.
   const contactGroups = ['groundFriendly', 'groundRival', 'cushion'];
   const outcomes = ['clean', 'stretched', 'heavy', 'deflected'];
@@ -171,6 +250,7 @@ function simulate(root, seed, minutes) {
       v.delayedSnapReceipts++;
     }
     if (teammatePass && this.ball.owner === p.id && beforeOwner !== p.id) {
+      finishPass(f, 'Completed');
       v.completed++;
       if (pressuredFlights.has(f)) v.pressedCompleted++;
       teams[p.s].completed++;
@@ -190,6 +270,8 @@ function simulate(root, seed, minutes) {
       this.ball.owner === p.id &&
       beforeOwner !== p.id
     ) {
+      finishPass(f, 'Intercepted');
+      if (interceptionFlights.has(f)) v.interceptionPossessions++;
       v.intercepted++;
       if (pressuredFlights.has(f)) v.pressedIntercepted++;
     }
@@ -215,6 +297,7 @@ function simulate(root, seed, minutes) {
       v.launchesPass++;
       v.passWaitSeconds += wait;
       if (!o.restart && !o.header) {
+        tagPass(f, o);
         v.normalPasses++;
         v.passSetup += this.t - p.decisionAt;
         if (speed > 3) v.movingNormalPasses++;
@@ -239,6 +322,11 @@ function simulate(root, seed, minutes) {
   };
   const rebound = m.rebound;
   m.rebound = function (p, vx, vy, label, kind) {
+    const f = this.ball.flight;
+    if (f?.kind === 'pass') {
+      if (typeof label === 'string' && label.includes('takes a heavy touch')) finishPass(f, 'Heavy');
+      else finishPass(f, 'Deflected');
+    }
     if (typeof label === 'string' && label.includes('takes a heavy touch')) {
       v.heavyTouches++;
       const low = lowContact(p, this.ball.flight);
@@ -253,6 +341,7 @@ function simulate(root, seed, minutes) {
   };
   const whistle = m.whistle;
   m.whistle = function (name, ...args) {
+    if (this.ball.flight?.kind === 'pass') finishPass(this.ball.flight, 'Dead');
     if (name === 'Offside') v.offsides++;
     return whistle.call(this, name, ...args);
   };
@@ -288,6 +377,12 @@ function simulate(root, seed, minutes) {
       }
       if (++streak[p.id] === 10) v[hasBall ? 'mismatchBall' : 'mismatchOffBall']++;
     }
+  }
+  // A pass can still be in flight at full time. Keep it in the denominator
+  // and report it separately from observed terminal outcomes.
+  for (const group of passCohorts) {
+    v[group + 'Unresolved'] =
+      v[group + 'Passes'] - passOutcomes.reduce((n, outcome) => n + v[group + outcome], 0);
   }
   for (const s of [0, 1]) {
     const a = m.stats[s];
@@ -336,6 +431,16 @@ function rates(v) {
     snapFraction: ratio(v.lowSnaps, v.lowReceipts),
     pickupSnapFraction: ratio(v.pickupSnaps, v.loosePickups),
     delayedSnapFraction: ratio(v.delayedSnaps, v.delayedSnapReceipts),
+    ...Object.fromEntries(
+      passCohorts.map((group) => [group + 'Completion', ratio(v[group + 'Completed'], v[group + 'Passes'])]),
+    ),
+    meanWeightError: ratio(v.weightErrorSum, v.weightErrorSamples),
+    meanAbsoluteWeightError: ratio(v.weightAbsoluteError, v.weightErrorSamples),
+    meanAbsoluteDirectionError: ratio(v.directionAbsoluteError, v.directionErrorSamples),
+    interceptionMeanChance: ratio(v.interceptionProbability, v.interceptionAttempts),
+    interceptionContactRate: ratio(v.interceptionContacts, v.interceptionAttempts),
+    interceptionPossessionRate: ratio(v.interceptionPossessions, v.interceptionContacts),
+    oneTouchFraction: ratio(v.oneTouchPasses, v.normalPasses),
     ...Object.fromEntries(
       ['groundFriendly', 'groundRival', 'cushion'].flatMap((group) => [
         ...['clean', 'stretched', 'heavy', 'deflected', 'Pressed'].map((outcome) => [

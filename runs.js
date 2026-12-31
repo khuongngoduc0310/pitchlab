@@ -805,7 +805,14 @@
       }
       m.runStats.released++;
       note(m, p, 'Released', o.route.kind + ' · ' + q.last);
-      const eta = dist(p, q) / o.speed;
+      // A first-time return starts at contact. Refine arrival for a moving runner.
+      const origin = o.weight ? m.ball : p;
+      let eta = dist(origin, q) / o.speed;
+      if (o.weight && !o.route.toFeet) {
+        const predicted = meet(q, o.route.point, eta);
+        eta = dist(origin, predicted) / o.speed;
+        if (o.highTarget) eta = Math.max(eta, Math.sqrt(8 * 3.1 / 9.81));
+      }
       return meet(q, o.route.point, o.route.toFeet ? Math.min(0.5, eta * 0.48) : eta);
     }
     function received(m, p, f) {

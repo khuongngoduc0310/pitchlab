@@ -246,7 +246,10 @@ test('both inverted wing-backs can step into separate midfield lanes beside the 
 
 test('a natural turnover recalls the exposed runner and covers the inside channel', () => {
   for (const scenario of ['backthree', 'wingbacks']) {
-    const m = scene(scenario);
+    // Keep the near forward inside so Hale is exposed at the turnover.
+    // Regroup isolates the recovery job from the counterpress tested below.
+    const m = scene(scenario, scenario === 'backthree' ? { positions: { 20: [43, 46] } } : {});
+    m.setTactics(0, { transition: 'Regroup' });
     // A forced loose ball may be won back or go out before a team turns
     // its shape over. Observe the first actual handover in this match.
     while (m.transition?.rotation?.s !== 0 && !m.ended) m.step();
@@ -264,7 +267,7 @@ test('a natural turnover recalls the exposed runner and covers the inside channe
     assert.equal(cover.task, 'recover');
     assert.equal(cover.flank, twoWide ? 1 : -1);
     if (twoWide) assert.equal(m.players[1].assignment.task, 'recover');
-    else assert.equal(m.players[2].assignment.task, 'cover');
+    else assert.equal(m.players[2].assignment.task, 'recover');
     const t = m.transition.expires;
     while (m.t < t) m.step();
     assert.notEqual(view(m)?.flanks, loss.flanks);

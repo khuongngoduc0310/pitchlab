@@ -848,6 +848,38 @@
         detail.push(control.delay.toFixed(1) + ' s to settle');
       show('controlDetail', detail.join(' · '));
     }
+    const delivery = p.lastDelivery;
+    const recentDelivery =
+      delivery &&
+      Number.isFinite(delivery.t) &&
+      match.t >= delivery.t &&
+      match.t - delivery.t < 3 &&
+      !match.stop &&
+      !match.restartKick &&
+      !match.ended;
+    $('deliveryRead').hidden = !recentDelivery;
+    if (recentDelivery) {
+      show(
+        'deliveryOutcome',
+        (delivery.weight || 'Pass') +
+          (delivery.weight ? ' pass' : '') +
+          (delivery.oneTouch ? ' · One touch' : ''),
+      );
+      const signedMetres = (n) => (n > 0 ? '+' : n < 0 ? '−' : '') + Math.abs(n).toFixed(1) + ' m';
+      const detail = [];
+      if (Number.isFinite(delivery.speed)) detail.push(delivery.speed.toFixed(1) + ' m/s');
+      if (Number.isFinite(delivery.weightError)) {
+        const error = delivery.weightError;
+        detail.push(
+          Math.abs(error) < 0.05
+            ? 'On weight'
+            : Math.abs(error).toFixed(1) + ' m ' + (error > 0 ? 'long' : 'short'),
+        );
+      }
+      if (Number.isFinite(delivery.directionError))
+        detail.push('Direction ' + signedMetres(delivery.directionError));
+      show('deliveryDetail', detail.join(' · '));
+    }
   }
   function update(force = false) {
     if (match.ended && running) changePlay(false);

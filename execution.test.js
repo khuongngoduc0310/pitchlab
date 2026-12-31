@@ -273,8 +273,8 @@ test('the target meets a direct pass and the supporting player controls the head
 });
 
 test('a defensive header keeps the ball live and records the actual second-ball winner exactly once', () => {
-  // Stone holds a central position, leaving Silva room to cross early.
-  const m = fixture('outlet', { positions: { 18: [75, 44] } });
+  // Move Vale into the path of Silva's floated delivery.
+  const m = fixture('aerial', { positions: { 14: [92, 27] } });
   next(m, () => m.ball.flight?.second, 10);
   const row = m.ball.flight.second;
   assert.equal(row.outcome, 'Headed clearance');

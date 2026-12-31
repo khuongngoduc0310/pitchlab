@@ -279,7 +279,7 @@
     return action.foot + ' foot' + (action.weak ? ' (weaker)' : '') + ' · ' + action.angle + '° turn';
   }
   function resetMotion(p, facing = p.facing) {
-    p.trap = p.lastControl = null;
+    p.trap = p.lastControl = p.lastDelivery = null;
     p.vx = p.vy = p.turnRate = 0;
     p.plantTime = 0;
     p.facing = p.lookAngle = facing;
@@ -480,6 +480,7 @@
       setForRestart: false,
       trap: null,
       lastControl: null,
+      lastDelivery: null,
       x: 0,
       y: 0,
       vx: 0,
@@ -1246,6 +1247,7 @@
     controlPass(p, f, context, duel = null, profile = undefined) {
       const contact = this.resolveTouch(p, f, context, duel, profile);
       const rival = p.s !== this.side;
+      contact.canRedirect = !rival && !f.air && !f.decision?.restart && this.ball.z < 0.35;
       p.previous = rival ? null : f.from;
       if (contact.outcome === 'clean' || contact.outcome === 'stretched') {
         this.receive(p, f, false, false, contact);
@@ -1840,6 +1842,100 @@
       }
       this.choose(p, opts, 3.6 + (18 - p.decisions) * 0.12);
     }
+    // Decide the weight before evaluating the lane or asking a runner to meet it.
+    passWeight(p, q, d, pressure) {
+      const forward = (q.x - p.x) * (p.s ? -1 : 1);
+      const feet = q.ip.receive === 'To feet';
+      const space = !feet && q.ip.receive === 'Into space' && forward > 2;
+      const direct = p.ip.distance > 0 || this.teams[p.s].build === 'Bypass the press';
+      if (d > 30 && forward > 8 && direct && (q.ip.special === 'target' || pressure > 0.5))
+        return { weight: 'Lofted', speed: Math.min(23, 15 + 0.16 * d) };
+      if (pressure < 0.48 && (d < 8 || (feet && d < 16) || (p.ip.special === 'hold' && !space && d < 12)))
+        return { weight: 'Soft', speed: 9 + 0.35 * d };
+      if (d > 26 || (d > 10 && (pressure > 0.55 || (space && (d > 17 || p.ip.special === 'maker')))))
+        return { weight: 'Driven', speed: Math.min(26, 17.5 + 0.26 * d) };
+      return { weight: 'Normal', speed: Math.min(21, 12.5 + 0.33 * d) };
+    }
+    // Independent longitudinal and lateral errors, measured in the pass frame.
+    deliveryError(p, o, d, pressure) {
+      const draw = this.actionRolls.delivery[p.id];
+      const sample = () => draw() + draw() + draw() - 1.5;
+      const skill = 0.5 * p.passing + 0.3 * p.technique + 0.2 * p.composure;
+      const spread =
+        d *
+        (0.046 +
+          (20 - skill) * 0.008 +
+          pressure * (0.13 - 0.003 * p.composure) +
+          (o.body?.strain || 0) * 0.061);
+      const risk = (o.oneTouch ? 1.16 : 1) * (o.weight === 'Driven' ? 1.07 : o.weight === 'Soft' ? 0.83 : 1);
+      return {
+        weightError: clamp(sample() * spread * risk * (o.intoSpace ? 1.32 : 1), -d * 0.42, d * 0.42),
+        directionError: sample() * spread * risk,
+      };
+    }
+    redirectChance(p, o) {
+      const c = p.lastControl;
+      if (
+        !c ||
+        c.t !== this.t ||
+        c.context !== 'ground' ||
+        c.outcome !== 'clean' ||
+        o.type !== 'pass' ||
+        o.header ||
+        o.crossing ||
+        o.restart ||
+        o.highTarget ||
+        o.weight === 'Lofted' ||
+        !o.body ||
+        o.body.angle > 72 ||
+        o.body.strain > 0.55 ||
+        o.margin < 0.06 ||
+        c.pace > 24
+      )
+        return 0;
+      const q = this.players[o.to];
+      if (
+        !q ||
+        q.sentOff ||
+        q.s !== p.s ||
+        q.n === 1 ||
+        dist(p, o.target) > 19 ||
+        nearest(o.target, this.onField[1 - p.s]) < 2.25
+      )
+        return 0;
+      const skill = (p.technique + p.firstTouch + p.passing + p.composure) / 4;
+      const support = o.delivery === 'Layoff' || o.to === p.previous || o.route?.link;
+      return clamp(
+        (skill - 8) * 0.057 +
+          (support ? 0.17 : 0) -
+          0.0025 * o.body.angle -
+          0.15 * c.pressure -
+          0.012 * Math.max(0, c.pace - 15),
+        0,
+        0.8,
+      );
+    }
+    interceptChance(p, f, gap, reach) {
+      const b = this.ball;
+      const speed = Math.hypot(b.vx, b.vy);
+      const dx = (b.x - p.x) / Math.max(0.05, gap),
+        dy = (b.y - p.y) / Math.max(0.05, gap);
+      const facing = dx * Math.cos(p.facing) + dy * Math.sin(p.facing);
+      const closing = clamp((p.vx * dx + p.vy * dy) / 6, -1, 1);
+      const reaction = clamp((f.age - 0.1) / 0.45, 0, 1);
+      return clamp(
+        0.65 +
+          0.015 * p.defending +
+          0.005 * (p.anticipation - 13) +
+          0.09 * facing +
+          0.09 * closing +
+          0.09 * reaction -
+          0.16 * (gap / reach) ** 2 -
+          0.009 * (speed - 15),
+        0.16,
+        0.985,
+      );
+    }
     onBall(p, kick = false, restart = false) {
       const s = p.s,
         rng = this.rolls[p.id],
@@ -1922,8 +2018,10 @@
                 : 'Whipped'
               : t.delivery
             : 'Low';
+        const deliveryPlan = !kick && !restart && !crossing ? this.passWeight(p, q, d, pressure) : null;
         const speed =
-          restart === 'Throw-in'
+          deliveryPlan?.speed ??
+          (restart === 'Throw-in'
             ? 14
             : crossing
               ? loft === 'Floated'
@@ -1931,7 +2029,7 @@
                 : loft === 'Whipped'
                   ? 25
                   : 20
-              : 13 + Math.min(11, d * 0.32);
+              : 13 + Math.min(11, d * 0.32));
         const highTarget =
           !crossing &&
           !kick &&
@@ -1940,12 +2038,13 @@
           forward > 14 &&
           d > 21 &&
           (ip.distance > 0 || (g && t.distribute === 'Forwards') || t.build === 'Bypass the press');
-        const eta = d / speed;
+        const lifted = highTarget || deliveryPlan?.weight === 'Lofted';
+        const eta = Math.max(d / speed, lifted ? Math.sqrt((8 * 3.1) / 9.81) : 0);
         const incoming = q.ip.receive;
         const intoSpace = incoming === 'Into space' && forward > 1;
         const projection = incoming === 'To feet' ? 0.23 : intoSpace ? 1.14 : 0.54 + 0.025 * p.vision;
         const route =
-          scanRuns && !highTarget && (!crossing || loft === 'Low')
+          scanRuns && !lifted && (!crossing || loft === 'Low')
             ? Runs.read(this, p, q, speed, pressure, facing)
             : null;
         const dest = route ? route.at : lead(q, Math.min(1.45, eta * projection));
@@ -1965,7 +2064,7 @@
           ip.distance >= 0 &&
           q.heading + q.jumpingReach >= 26 &&
           !intoSpace;
-        const aerial = highTarget || bypass || (crossing && loft !== 'Low');
+        const aerial = lifted || bypass || (crossing && loft !== 'Low');
         const aerialEdge = aerial ? (q.heading + q.jumpingReach - 26) * 0.012 : 0;
         const lane = !aerial ? margin : lerp(margin, (clearance - 2) * 0.15 + aerialEdge, 0.65);
         const chance = clamp(
@@ -2055,7 +2154,7 @@
           decisionNoise();
         const delivery = layoff
           ? 'Layoff'
-          : highTarget || bypass
+          : lifted || bypass
             ? 'Lofted pass'
             : crossing
               ? cutback
@@ -2099,7 +2198,7 @@
             'pass',
             (layoff
               ? 'Lay off to '
-              : crossing || highTarget || bypass
+              : crossing || lifted || bypass
                 ? delivery + ' to '
                 : through
                   ? 'Lead '
@@ -2116,6 +2215,7 @@
               chance,
               speed,
               margin,
+              ...(deliveryPlan && { weight: aerial ? 'Lofted' : deliveryPlan.weight }),
               ...(route && { route }),
               projection,
               intoSpace,
@@ -2124,7 +2224,7 @@
               restart,
               shootingChance,
               breakout: !!breakout,
-              highTarget: highTarget || bypass,
+              highTarget: lifted || bypass,
               body,
               loft,
               tactical,
@@ -2294,6 +2394,16 @@
         lists,
         Math.max(1.2, 4.4 + (18 - p.decisions) * 0.35 + pressure * 1.9 + ip.freedom * 1.3),
       );
+      // Keep the selected pass and its tactical context. Only a safe, open
+      // lane at the instant of contact can bypass the normal settling time.
+      if (p.lastControl?.canRedirect && p.trap && !kick && !restart) {
+        const chance = this.redirectChance(p, picked);
+        if (chance > 0 && this.actionRolls.delivery[p.id]() < chance) {
+          picked.oneTouch = true;
+          picked.label = 'One touch · ' + picked.label;
+          picked.why += ' Redirect the incoming ball before the lane closes.';
+        }
+      }
       if (picked.type === 'carry' || picked.type === 'hold') {
         const hold = picked.type === 'hold';
         if (hold) this.stats[s].holds++;
@@ -2583,17 +2693,37 @@
             (o.restart === 'Corner' || o.restart === 'Free kick'
               ? clamp(0.74 - (p.crossing - 12) * 0.022, 0.5, 0.92)
               : 1);
+        const eta = Math.max(
+          (o.weight ? dist(b, q) : d) / o.speed,
+          o.highTarget ? Math.sqrt((8 * 3.1) / 9.81) : 0,
+        );
         const projected = o.route
           ? Runs.release(this, p, q, o)
-          : lead(q, Math.min((d / o.speed) * (o.projection ?? 1), 1.45));
+          : lead(q, Math.min(eta * (o.projection ?? 1), 1.45));
         if (o.intoSpace && !o.route)
           projected.x = clamp(projected.x + (p.s ? -1 : 1) * Math.min(2.1, d * 0.09), 1, W - 1);
-        const paceError = error() * scatter * (o.intoSpace ? 1.45 : 1);
-        target = {
-          x: projected.x + error() * scatter + ((q.x - p.x) * paceError) / Math.max(1, d),
-          y: projected.y + error() * scatter + ((q.y - p.y) * paceError) / Math.max(1, d),
-        };
         speed = o.speed;
+        if (o.weight) {
+          const range = Math.max(0.01, dist(b, projected));
+          const dx = (projected.x - b.x) / range,
+            dy = (projected.y - b.y) / range;
+          const { weightError, directionError } = this.deliveryError(p, o, range, pressure);
+          target = {
+            x: projected.x + dx * weightError - dy * directionError,
+            y: projected.y + dy * weightError + dx * directionError,
+          };
+          // A short delivery also arrives more slowly, giving opponents time
+          // to step in. Keep the runner's intended meeting point for analysis.
+          speed = clamp(o.speed * (1 + weightError / range), 6, 30);
+          flightData = { projected, weightError, directionError, startZ: o.oneTouch ? b.z : 0 };
+        } else {
+          // Headers, crosses and dead-ball routines keep their specialist model.
+          const paceError = error() * scatter * (o.intoSpace ? 1.45 : 1);
+          target = {
+            x: projected.x + error() * scatter + ((q.x - p.x) * paceError) / Math.max(1, d),
+            y: projected.y + error() * scatter + ((q.y - p.y) * paceError) / Math.max(1, d),
+          };
+        }
         peak = o.header
           ? 0.18
           : o.highTarget
@@ -2606,7 +2736,7 @@
                   : o.loft === 'Whipped'
                     ? 1.55
                     : 0.25
-                : d > 26 && rng() < (o.margin < 0 ? 0.5 : 0.25)
+                : !o.weight && d > 26 && rng() < (o.margin < 0 ? 0.5 : 0.25)
                   ? 1.8 + rng() * 2
                   : 0.12 + rng() * 0.26;
         if (o.crossing) {
@@ -2654,6 +2784,16 @@
       for (const d of this.active) if (d.commit) defensive.abort(this, d);
       b.vx = (target.x - b.x) / duration;
       b.vy = (target.y - b.y) / duration;
+      p.lastDelivery = o.weight
+        ? {
+            t: this.t,
+            weight: o.weight,
+            oneTouch: !!o.oneTouch,
+            speed: Math.hypot(b.vx, b.vy),
+            weightError: b.flight.weightError,
+            directionError: b.flight.directionError,
+          }
+        : null;
       this.analytics?.launch(this, p, o, pressure);
       p.thinkAt = this.t + 0.08;
     }
@@ -3138,7 +3278,7 @@
         const reach = keeper ? 2 : friendly ? 1.32 : contest ? 1.46 : 1.22;
         if (d > reach || d > best) continue;
         if (!friendly && f.kind !== 'loose') {
-          const chance = keeper ? 0.96 : 0.58 + p.defending * 0.019;
+          const chance = keeper ? 0.96 : this.interceptChance(p, f, d, reach);
           if (this.physics() > chance) {
             f.missed.add(p.id);
             continue;
@@ -3416,7 +3556,14 @@
         for (const p of this.active) if (p !== this.owner && p.thinkAt <= this.t) this.offBall(p);
       }
       // Publish one complete live decision with the new owner on the same tick.
-      if (this.owner && !this.owner.plan) this.onBall(this.owner);
+      if (this.owner && !this.owner.plan) {
+        const receiver = this.owner;
+        this.onBall(receiver);
+        if (receiver.plan.oneTouch) {
+          receiver.lastControl.delay = 0;
+          this.launch(receiver);
+        }
+      }
     }
     advance(seconds) {
       for (let i = 0, n = Math.round(seconds / STEP); i < n && !this.ended; i++) this.step();

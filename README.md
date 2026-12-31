@@ -12,9 +12,15 @@ Outfield players can glance back while running, slow down into a turn and plant 
 
 ## Watch a first touch
 
-Open [Prepare the counter at seed 2071](http://127.0.0.1:5226/?scenario=outlet&seed=2071). The drill starts paused with Eastport #7 Cruz selected. Step with **→** to 8.70 seconds, then use **Shift + →** to watch him meet the pass and bring it under control. At 9.00 seconds, **Inspector → Movement** shows a clean touch on a 22.0 m/s pass and 0.2 seconds to settle. The readout lasts up to three seconds of play.
+Open [Prepare the counter at seed 2071](http://127.0.0.1:5226/?scenario=outlet&seed=2071). The drill starts paused with Eastport #7 Cruz selected. Step with **→** to 5.10 seconds, then use **Shift + →** to watch him meet the pass and bring it under control. At 5.40 seconds, **Inspector → Movement** shows a clean touch on a 24.4 m/s pass and 0.2 seconds to settle. The readout lasts up to three seconds of play.
 
-A stretched touch buys a nearby defender time to challenge. A heavy touch, deflection or lost dribble leaves the ball in play for either team unless it crosses the line. Pressure, movement, body angle, delivery and player skill all affect the outcome. See the [phase 2 results](validation/control-v16.md) or run `npm run check:touch` for paired trials. Pass weight, first-time passing and finishing calibration remain for later phases.
+A stretched touch buys a nearby defender time to challenge. A heavy touch, deflection or lost dribble leaves the ball in play for either team unless it crosses the line. Pressure, movement, body angle, delivery and player skill all affect the outcome. See the [phase 2 results](validation/control-v16.md) or run `npm run check:touch` for paired trials.
+
+## Watch a one-touch pass
+
+Open [Analysis at seed 2078](http://127.0.0.1:5226/?seed=2078&view=analysis) with the default teams and **Follow ball** on. Pause just before 11 seconds. Step with **Shift + →** to 11.07 seconds. Huijsen redirects the ball to Tchouaméni on his first touch. **Inspector → Movement** shows the driven pass leaving at 19.0 m/s.
+
+The readout shows how far the kick fell short or ran long, then how far it missed sideways. Positive direction is right of the intended line as viewed by the passer. For the measurements and limits see [Phase 3 passing](validation/passing-v16.md). Run `npm run check:passing` for the controlled trials.
 
 ## Live 2D views
 
@@ -95,7 +101,7 @@ Open a scene with seed 2071. Use **→** to step 0.3 seconds at a time or **Spac
 | --- | --- |
 | [Catch or punch](http://127.0.0.1:5226/?scenario=punch) | Eastport #1 Oscar Dale punches clear. Choose **Replay**, select Dale in the Inspector and open **Player attributes and instructions → Foot & skills**. Raise **Handling** from 3 to 15, apply and play again. Dale now catches the same corner. |
 | [Contested header](http://127.0.0.1:5226/?scenario=aerial) | Watch Silva cross and Ward compete with Vale. The keeper stays back. Open **Stats → High balls → Headed shots** to inspect the direction, release speed and contact quality. |
-| [Second ball](http://127.0.0.1:5226/?scenario=outlet) | Move Eastport #8 Stone from (78, 57) to (75, 44) before starting. Fox heads Silva’s cross clear and the players compete for the loose ball. |
+| [Second ball](http://127.0.0.1:5226/?scenario=aerial) | Move Eastport #4 Vale from (94, 32) to (92, 27) before starting. Vale heads Silva’s cross clear and the players compete for the loose ball. |
 | [Shoot or pass](http://127.0.0.1:5226/?scenario=opening) | Ward finds Brooks while Vale screens the goal. Drag Eastport #4 Vale behind Ward and away from the lane before pressing Play. Compare Ward’s shot and pass choices in Inspector. |
 
 **Stats → High balls** shows who challenged, where the keeper planned to go and where the ball was actually met. Try a [full match with keeper decisions](http://127.0.0.1:5226/?minutes=90&seed=2071&speed=max&map=keeper), a [header review](http://127.0.0.1:5226/?minutes=90&seed=2071&speed=max&map=headers) or a [shot map](http://127.0.0.1:5226/?minutes=90&seed=2071&speed=max&map=shots). These links open the report at full-time. See the [1.0 validation report](validation/finishing-v10.md) for the comparison with 0.9 and the new test seeds.
@@ -145,7 +151,7 @@ Each link opens a paused scene with seed 2071. Press **Space** to play, or **Rig
 | Scene | What to watch |
 | --- | --- |
 | [Trade places on the right](http://127.0.0.1:5226/?scenario=exchange) | Watch #8 Brooks wait for #7 Silva to move inside. After five steps, Brooks can go around him with #6 Costa covering. Drag a defender into the outside lane before the first step to block the exchange. |
-| [Prepare the counter](http://127.0.0.1:5226/?scenario=outlet) | Follow Eastport #7 Cruz while Northbridge attack. Moss intercepts Reed’s cross and finds Cruz. After 13 seconds, open **Stats → Pass map**, select Eastport and set **Show** to **Outlet passes**. |
+| [Prepare the counter](http://127.0.0.1:5226/?scenario=outlet) | Follow Eastport #7 Cruz while Northbridge attack. Stone intercepts a pass from Brooks and finds Cruz. After 13 seconds, open **Stats → Pass map**, select Eastport and set **Show** to **Outlet passes**. |
 | [Contest a floated cross](http://127.0.0.1:5226/?scenario=aerial) | After ten steps open **Stats → High balls** and expand Ward’s header. Replay with a low cross, a different preferred foot for Silva or a lower jumping reach for Ward. |
 | [Play to the target forward](http://127.0.0.1:5226/?scenario=knockdown) | Rhodes plays over the press. Watch #9 Ward meet the ball and #8 Brooks come underneath. The pass map records both the lofted pass and the headed layoff. |
 

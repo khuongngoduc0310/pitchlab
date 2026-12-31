@@ -55,6 +55,42 @@ test('diagnostics reproduce a plain match, partition contacts and distinguish qu
   assert.equal(v.pickupSnaps, 0);
   assert.equal(v.delayedSnaps, 0);
   assert.ok(v.delayedSnapReceipts <= v.completed + v.intercepted);
+  const cohorts = [
+    'passUnder12',
+    'pass12to25',
+    'passOver25',
+    'weightSoft',
+    'weightNormal',
+    'weightDriven',
+    'weightLofted',
+    'weightUnspecified',
+    'oneTouch',
+    'weightOver',
+    'weightUnder',
+    'weightAccurate',
+  ];
+  for (const group of cohorts) {
+    const outcomes = ['Completed', 'Intercepted', 'Heavy', 'Deflected', 'Dead', 'Unresolved'];
+    assert.equal(
+      outcomes.reduce((n, key) => n + v[group + key], 0),
+      v[group + 'Passes'],
+      group,
+    );
+  }
+  assert.equal(v.passUnder12Passes + v.pass12to25Passes + v.passOver25Passes, v.normalPasses);
+  assert.equal(
+    v.weightSoftPasses +
+      v.weightNormalPasses +
+      v.weightDrivenPasses +
+      v.weightLoftedPasses +
+      v.weightUnspecifiedPasses,
+    v.normalPasses,
+  );
+  assert.equal(v.weightOverPasses + v.weightUnderPasses + v.weightAccuratePasses, v.weightErrorSamples);
+  assert.ok(v.oneTouchPasses <= v.normalPasses);
+  assert.ok(v.interceptionPossessions <= v.interceptionContacts);
+  assert.ok(v.interceptionContacts <= v.interceptionAttempts);
+  assert.ok(v.interceptionProbability <= v.interceptionAttempts);
   const sample = aggregate([row, row]);
   assert.equal(sample.perMatch.goals, v.goals);
   assert.equal(sample.totals.peakSpeed, v.peakSpeed);
