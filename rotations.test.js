@@ -248,7 +248,11 @@ test('a natural turnover recalls the exposed runner and covers the inside channe
   for (const scenario of ['backthree', 'wingbacks']) {
     // Keep the near forward inside so Hale is exposed at the turnover.
     // Regroup isolates the recovery job from the counterpress tested below.
-    const m = scene(scenario, scenario === 'backthree' ? { positions: { 20: [43, 46] } } : {});
+    // Both handovers occur in the opening minute, with cover available on the exposed side.
+    const m = scene(
+      scenario,
+      scenario === 'backthree' ? { seed: 2078, positions: { 20: [43, 46] } } : { seed: 2079 },
+    );
     m.setTactics(0, { transition: 'Regroup' });
     // A forced loose ball may be won back or go out before a team turns
     // its shape over. Observe the first actual handover in this match.
@@ -266,8 +270,7 @@ test('a natural turnover recalls the exposed runner and covers the inside channe
     const cover = m.players[twoWide ? 3 : 4].assignment;
     assert.equal(cover.task, 'recover');
     assert.equal(cover.flank, twoWide ? 1 : -1);
-    if (twoWide) assert.equal(m.players[1].assignment.task, 'recover');
-    else assert.equal(m.players[2].assignment.task, 'recover');
+    for (const runner of loss.flanks) assert.equal(m.players[runner.id].assignment.task, 'recover');
     const t = m.transition.expires;
     while (m.t < t) m.step();
     assert.notEqual(view(m)?.flanks, loss.flanks);

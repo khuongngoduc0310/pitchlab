@@ -19,6 +19,9 @@ const passCohorts = [
   'weightAccurate',
 ];
 const passOutcomes = ['Completed', 'Intercepted', 'Heavy', 'Deflected', 'Dead'];
+const shotCategories = ['shotHeader', 'shotPenalty', 'shotOutsideFoot', 'shotInsideFoot'];
+const shotFeatures = ['shotFirstTime', 'shotRunningFoot', 'shotDriven', 'shotLifted'];
+const shotFields = ['Shots', 'Goals', 'XG', 'Saves', 'Blocks', 'Misses', 'OwnGoals', 'Unresolved'];
 
 function simulate(root, seed, minutes) {
   const { Match, STEP } = require(path.join(root, 'engine.js'));
@@ -95,12 +98,19 @@ function simulate(root, seed, minutes) {
     interceptionContacts: 0,
     interceptionPossessions: 0,
     interceptionProbability: 0,
+    scoreboardGoals: 0,
+    scoreboardOwnGoals: 0,
+    otherScoreboardGoals: 0,
   };
+  for (const group of ['shotAll', ...shotCategories, ...shotFeatures])
+    for (const field of shotFields) v[group + field] = 0;
   for (const group of passCohorts) {
     for (const key of ['Passes', ...passOutcomes]) v[group + key] = 0;
   }
   const passTags = new WeakMap();
   const interceptionFlights = new WeakSet();
+  const runningFootLogs = new WeakSet();
+  const ownGoalLogs = new WeakSet();
   function finishPass(f, outcome) {
     const tag = f && passTags.get(f);
     if (!tag || tag.finished) return;
@@ -306,6 +316,7 @@ function simulate(root, seed, minutes) {
         if (ticks === 0) v.normalPassSameTick++;
       }
     } else if (o.type === 'shot') {
+      if (!o.header && !o.penalty && !o.restart && speed > 3 && f.log) runningFootLogs.add(f.log);
       if (!o.header && !o.restart && !o.penalty && o.body) {
         const a = Math.atan2(o.target.y - p.y, o.target.x - p.x) - p.facing;
         v.decisionAngle += o.body.angle;
@@ -341,6 +352,11 @@ function simulate(root, seed, minutes) {
   };
   const whistle = m.whistle;
   m.whistle = function (name, ...args) {
+    if (name === 'Goal' && args[3] === 'Own goal') {
+      v.scoreboardOwnGoals++;
+      const log = this.ball.flight?.log || this.ball.flight?.parry;
+      if (log && typeof log === 'object') ownGoalLogs.add(log);
+    }
     if (this.ball.flight?.kind === 'pass') finishPass(this.ball.flight, 'Dead');
     if (name === 'Offside') v.offsides++;
     return whistle.call(this, name, ...args);
@@ -398,7 +414,36 @@ function simulate(root, seed, minutes) {
     if (a.passes !== teams[s].passes || a.completed !== teams[s].completed)
       throw Error('Launch and reception counts diverged at seed ' + seed + ' side ' + s);
   }
+  v.scoreboardGoals = m.stats[0].goals + m.stats[1].goals;
   for (const s of m.shotLog) {
+    const category = s.header
+      ? 'shotHeader'
+      : s.penalty
+        ? 'shotPenalty'
+        : s.outside
+          ? 'shotOutsideFoot'
+          : 'shotInsideFoot';
+    const groups = ['shotAll', category];
+    if (s.firstTime) groups.push('shotFirstTime');
+    if (runningFootLogs.has(s)) groups.push('shotRunningFoot');
+    if (s.strike?.style === 'Driven') groups.push('shotDriven');
+    if (s.strike?.style === 'Lifted') groups.push('shotLifted');
+    const outcome = ownGoalLogs.has(s)
+      ? 'OwnGoals'
+      : s.result === 'goal'
+        ? 'Goals'
+        : ['saved', 'parried'].includes(s.result)
+          ? 'Saves'
+          : s.result === 'blocked'
+            ? 'Blocks'
+            : ['wide', 'over', 'woodwork', 'tipped wide'].includes(s.result)
+              ? 'Misses'
+              : 'Unresolved';
+    for (const group of groups) {
+      v[group + 'Shots']++;
+      v[group + 'XG'] += s.xG;
+      v[group + outcome]++;
+    }
     if (s.header) {
       v.headedXG += s.xG;
       v.headedGoals += +(s.result === 'goal');
@@ -409,6 +454,7 @@ function simulate(root, seed, minutes) {
       v.outsideGoals += +(s.result === 'goal');
     }
   }
+  v.otherScoreboardGoals = v.scoreboardGoals - v.shotAllGoals - v.scoreboardOwnGoals;
   return {
     seed,
     score: m.stats.map((s) => s.goals),
@@ -474,6 +520,13 @@ function rates(v) {
     ),
     headerConversion: ratio(v.headedGoals, v.headedShots),
     saveFraction: ratio(v.saves, v.saves + v.goals),
+    shotOnTargetSaveRate: ratio(v.shotAllSaves, v.shotAllSaves + v.shotAllGoals),
+    ...Object.fromEntries(
+      ['shotAll', ...shotCategories, ...shotFeatures].flatMap((group) => [
+        [group + 'Conversion', ratio(v[group + 'Goals'], v[group + 'Shots'])],
+        [group + 'XGPerShot', ratio(v[group + 'XG'], v[group + 'Shots'])],
+      ]),
+    ),
     xGPerShot: ratio(v.xG, v.shots),
   };
 }

@@ -5,9 +5,10 @@
   "description": "An original 11 v 11 football positioning and decision simulator",
   "scripts": {
     "start": "node server.js",
-    "test": "node --test runs.test.js spacing.test.js squads.test.js clubs.test.js match.test.js defence.test.js tactics.test.js roles.test.js execution.test.js planning.test.js pieces.test.js finishing.test.js rotations.test.js realism.test.js analytics.test.js replay.test.js graphics.test.js diagnostics.test.js locomotion.test.js first-touch.test.js control.test.js passing.test.js passing-live.test.js",
+    "test": "node --test runs.test.js spacing.test.js squads.test.js clubs.test.js match.test.js defence.test.js tactics.test.js roles.test.js execution.test.js planning.test.js pieces.test.js finishing.test.js rotations.test.js realism.test.js analytics.test.js replay.test.js graphics.test.js diagnostics.test.js locomotion.test.js first-touch.test.js control.test.js passing.test.js passing-live.test.js strike.test.js strike-live.test.js",
     "build:clubs": "node scripts/build-clubs.cjs",
     "check:touch": "node validation/touch-check.cjs",
+    "check:strike": "node validation/strike-check.cjs",
     "check:passing": "node validation/passing-check.cjs",
     "check:realism": "node validation/realism-metrics.cjs",
     "check:movement": "node validation/locomotion-check.cjs",

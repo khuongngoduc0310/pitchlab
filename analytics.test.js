@@ -54,7 +54,7 @@ test('The outlet filter tracks a prepared pass through release and reception wit
 test('A full 90 with and without analytics matches the saved v1.6 seed 2071 replay', () => {
   // The v1.1 sample is retained for historical comparisons. All live fixtures
   // now use the same movement physics, including this lab match.
-  const saved = require('./validation/lab-v16-passing-seed2071.json');
+  const saved = require('./validation/lab-v16-strike-seed2071.json');
   const exits = [[], []];
   function play(analytics) {
     const m = new Match({ fixture: 'lab', minutes: 90, seed: saved.seed, analytics });

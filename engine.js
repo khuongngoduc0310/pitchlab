@@ -683,22 +683,25 @@
   function onFrame(y, z) {
     return Math.abs(y - 34) < 3.66 && z < 2.44;
   }
-  function keeperChance(k, f, gap, height, speed) {
+  function keeperChance(k, f, gap, height, speed, arrival = f.age) {
     const close = f.duration < 0.48;
     const skill = close ? k.oneOnOnes : k.reflexes;
-    const response = Math.max(0, f.age - f.reaction);
+    const response = Math.max(0, arrival - f.reaction);
     const set = !f.log?.penalty && (f.planted ?? Math.hypot(k.vx, k.vy) < 3.1);
     // A balanced keeper can spread immediately at close range. A moving
     // keeper needs time to plant before reaching across the shot.
     const stretch = Math.min(1, response * (set ? 4.3 : 3.7)) * (0.52 + 0.061 * k.reach + (set ? 0.22 : 0));
     const spread = close && !f.log?.penalty ? 0.32 + (set ? 0.017 * k.oneOnOnes : 0) : 0;
     const reach = (0.58 + stretch + spread) * (0.85 + 0.15 * k.energy);
-    const needed = Math.hypot(gap, Math.max(0, height - 1.65) * 1.7);
+    // A fast ball arriving near the ground takes more time to get down to.
+    // The keeper can still use a foot on a close-range spread.
+    const low = !close && f.log?.strike ? Math.max(0, 0.6 - height) * 0.72 : 0;
+    const needed = Math.hypot(gap, Math.max(0, height - 1.65) * 1.7, low);
     if (needed > reach + 0.32) return 0;
     return clamp(
       0.962 +
         (skill - 14) * 0.014 -
-        Math.max(0, speed - 23) * 0.012 -
+        Math.max(0, speed - 23) * (f.log?.strike ? 0.013 : 0.012) -
         0.15 * (1 - f.view.visible) -
         0.57 * Math.pow(needed / reach, 3),
       0,
@@ -2277,6 +2280,7 @@
                 ' estimated xG. Pressure, angle and keeper position affect the chance.',
               {
                 tactical: preference,
+                controlStrain,
                 body,
                 view,
                 influence: ip.v.shoot + ' shooting · ' + t.finalThird + ' · ' + bodyNote(body),
@@ -2397,6 +2401,12 @@
       // Keep the selected pass and its tactical context. Only a safe, open
       // lane at the instant of contact can bypass the normal settling time.
       if (p.lastControl?.canRedirect && p.trap && !kick && !restart) {
+        const finish = Finishing.firstTimeChance(p, picked, this.t);
+        if (finish > 0 && this.actionRolls.finish[p.id]() < finish) {
+          picked.firstTime = true;
+          picked.label = 'Shoot first time';
+          picked.why += ' Strike the ball before the defence can close the lane.';
+        }
         const chance = this.redirectChance(p, picked);
         if (chance > 0 && this.actionRolls.delivery[p.id]() < chance) {
           picked.oneTouch = true;
@@ -2584,7 +2594,17 @@
         const { range, outside } = view;
         const penalty = !!o.penalty;
         const head = o.contact;
-        const setup = clamp(1 - 0.16 * (o.body?.strain || 0) - 0.08 * view.pressure, 0.67, 1);
+        // A player may have opened up or slowed since choosing to shoot.
+        const firstTime = !!o.firstTime;
+        const body =
+          !penalty && !head && !o.restart
+            ? execution(p, world(p.s, 105, 34), 'shot', pressure, o.controlStrain)
+            : o.body;
+        const strike =
+          body && !penalty && !head && !o.restart
+            ? Finishing.strike(p, body, view, k, pressure, firstTime)
+            : null;
+        const setup = clamp(1 - 0.16 * (body?.strain || 0) - 0.08 * view.pressure, 0.67, 1);
         const contactFactor = head ? 0.36 + 0.56 * head.quality : setup;
         const xG = penalty ? 0.76 : view.xG * contactFactor;
         const quick = this.t - this.lastRegain <= 10;
@@ -2599,14 +2619,15 @@
           xG,
           estimate: penalty ? null : { ...view.factors, base: view.xG, contact: contactFactor },
           angle: view.angle,
-          end: { x: b.x, y: b.y, z: o.header ? b.z : 0 },
+          end: { x: b.x, y: b.y, z: o.header || firstTime ? b.z : 0 },
           penalty,
           restart: o.restart || null,
           header: !!o.header,
           contact: head,
           read: o.read,
-          foot: o.body?.foot,
-          weak: o.body?.weak,
+          foot: body?.foot,
+          weak: body?.weak,
+          ...(strike && { strike, firstTime }),
           quick,
           visible: view.visible,
           pressure: view.pressure,
@@ -2632,6 +2653,15 @@
           speed = direction.speed;
           endZ = direction.endZ;
           peak = Math.min(2.25, 1.226 * (dist(b, target) / speed) ** 2);
+        } else if (strike) {
+          const draw = this.actionRolls.finish[p.id];
+          const scatter = () => draw() + draw() + draw() - 1.5;
+          const driven = strike.style === 'Driven';
+          const offset = scatter() * strike.spread;
+          target = { x: p.s ? 0 : W, y: strike.aim + (p.s ? -offset : offset) };
+          speed = strike.pace + (draw() - 0.5) * 3;
+          endZ = Math.max(0.07, (driven ? 0.49 : 1.52) + scatter() * strike.verticalSpread);
+          peak = Math.min(driven ? 0.38 : 1.7, 1.226 * (dist(b, target) / speed) ** 2);
         } else {
           const aim =
             penalty || rng() > 0.36 + p.decisions * 0.027 ? (rng() < 0.5 ? -1 : 1) * 2.35 : view.aim;
@@ -2648,11 +2678,23 @@
         log.speed = speed;
         const anticipation = penalty ? 0 : clamp(k.anticipation - 10, 0, 10) * 0.004 * view.visible;
         const reaction =
-          (penalty ? 0.31 : 0.125) + (20 - k.reflexes) * 0.011 + (1 - view.visible) * 0.115 - anticipation;
+          (penalty ? 0.31 : 0.125) +
+          (20 - k.reflexes) * 0.011 +
+          (1 - view.visible) * 0.115 -
+          anticipation +
+          (firstTime ? 0.04 : 0);
         // Read balance at release. A quick lateral response during the dive
         // should not make a previously set goalkeeper lose reach.
         const planted = Math.hypot(k.vx, k.vy) < 3.1;
-        flightData = { startZ: o.header ? b.z : 0, endZ, view, log, reaction, planted, keeperTried: false };
+        flightData = {
+          startZ: o.header || firstTime ? b.z : 0,
+          endZ,
+          view,
+          log,
+          reaction,
+          planted,
+          keeperTried: false,
+        };
         if (planted && !penalty) k.target = { x: k.x, y: k.y };
         k.thinkAt = this.t + reaction;
         this.event(
@@ -2867,13 +2909,16 @@
       if (!f.keeperTried && u >= 0 && u <= 1 && u < first && local(k.s, k).x < 16.5) {
         f.keeperTried = true;
         const gap = Math.abs(k.y - startY - dy * u);
-        const z = heightAt(f, f.age - dt * (1 - u));
-        const chance = keeperChance(k, f, gap, z, speed);
+        // The ball reaches the keeper partway through this tick. Use the
+        // same instant for reaction, reach, height and the saved position.
+        const arrival = f.age - dt * (1 - u);
+        const z = heightAt(f, arrival);
+        const chance = keeperChance(k, f, gap, z, speed, arrival);
         f.log.saveWindow = {
           gap,
           height: z,
           chance,
-          reaction: Math.max(0, f.age - f.reaction),
+          reaction: Math.max(0, arrival - f.reaction),
           planted: f.planted,
         };
         const target = onFrame(f.y, f.endZ);
@@ -3559,7 +3604,7 @@
       if (this.owner && !this.owner.plan) {
         const receiver = this.owner;
         this.onBall(receiver);
-        if (receiver.plan.oneTouch) {
+        if (receiver.plan.oneTouch || receiver.plan.firstTime) {
           receiver.lastControl.delay = 0;
           this.launch(receiver);
         }

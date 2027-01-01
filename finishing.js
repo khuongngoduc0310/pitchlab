@@ -212,19 +212,24 @@
     // returns some of the ball's pace. Reaching across it makes direction harder.
     function header(p, c, view, error) {
       const speed = clamp(
-        6.7 + 0.22 * p.heading + 0.24 * c.speed + 3.7 * c.quality - 1.6 * c.redirect + error() * 1.6,
+        6.4 + 0.22 * p.heading + 0.26 * c.speed + 4.65 * c.quality - 1.6 * c.redirect + error() * 1.6,
         8,
         21,
       );
-      const width = 1.44 + 0.195 * view.range + 2.65 * (1 - c.quality) + 0.07 * (20 - p.heading);
+      const width =
+        1.44 +
+        0.195 * view.range +
+        2.65 * (1 - c.quality) +
+        0.34 * (c.stretch - c.quality) +
+        0.07 * (20 - p.heading);
       return {
         speed,
-        offset: view.aim * (0.5 + 0.38 * c.quality) + width * error() * 1.25,
+        offset: view.aim * (0.5 + 0.47 * c.quality) + width * error() * 1.25,
         endZ: clamp(
           1.77 -
             0.99 * c.quality +
             0.42 * c.stretch +
-            error() * (1.54 + 0.098 * view.range + 1.3 * (1 - c.quality)),
+            error() * (1.48 + 0.09 * view.range + 1.3 * (1 - c.quality)),
           0.04,
           6.5,
         ),
@@ -239,7 +244,11 @@
       const blockers = m.onField[1 - p.s].map((d) => lead(d, 0.22 + shot.body.delay));
       const closing = Math.max(0, visible - shotView(p, blockers, m.ball).visible);
       const rush = clamp(pressure * (1.2 - 0.026 * p.composure) + 0.6 * shot.body.strain, 0, 1);
-      const own = xG * (1 - 0.48 * closing) * (1 - 0.22 * rush);
+      // A possible first-time finish shortens the time a blocker has to close.
+      // Estimate it here, then draw only if this player chooses to shoot.
+      const immediate = firstTimeChance(p, shot, m.t);
+      const closingRisk = closing * (1 - immediate);
+      const own = xG * (1 - 0.48 * closingRisk) * (1 - 0.22 * rush);
       let next = null,
         value = 0;
       for (const o of options) {
@@ -262,7 +271,8 @@
       const read = (p.vision + p.decisions + p.composure) / 60;
       const smothered = clamp((pressure - 0.63) / 0.34, 0, 1);
       const penalty =
-        (0.6 + 0.52 * read) * (9 * screen + 11 * closing + 4.8 * rush + 6 * acute + 6 * edge + 4 * smothered);
+        (0.6 + 0.52 * read) *
+        (9 * screen + 11 * closingRisk + 4.8 * rush + 6 * acute + 6 * edge + 4 * smothered);
       shot.score -= penalty * (outside ? 0.68 : 1);
       shot.read = { closing, rush, edge, alternative: next?.to ?? null, value };
       if (edge > 0) {
@@ -273,6 +283,92 @@
       else if (acute > 0.4) shot.why += ' A tight angle favours recycling the ball.';
       else if (rush > 0.59) shot.why += ' A rushed setup limits placement.';
     }
+    // Evaluate the strike without drawing randomness or consulting xG. The
+    // chosen lane is in pitch coordinates, independent of attacking direction.
+    function strike(p, body, view, keeper, pressure, firstTime = false) {
+      const turn = body.angle;
+      const speed = Math.hypot(p.vx, p.vy);
+      const running = clamp((speed - 1.5) / 6.5, 0, 1.2);
+      const weak = !!body.weak;
+      const footCost = weak ? (21 - p.weakFoot) / 20 : 0;
+      const incoming = firstTime ? p.lastControl : null;
+      const rush = firstTime
+        ? 0.065 + 0.12 * (incoming?.difficulty ?? 0.5) + Math.max(0, (incoming?.pace ?? 0) - 14) * 0.006
+        : 0;
+      const skill = (0.45 * p.finishing + 0.3 * p.technique + 0.15 * p.composure + 0.1 * p.balance) / 20;
+      const quality = clamp(
+        0.56 +
+          0.48 * skill -
+          running * (0.3 - 0.011 * p.balance) -
+          (0.16 * turn) / 180 -
+          0.09 * body.strain -
+          0.21 * footCost -
+          pressure * (0.3 - 0.008 * p.composure) -
+          0.12 * (1 - p.energy) -
+          rush,
+        0.12,
+        0.99,
+      );
+      const advance = local(keeper.s, keeper).x;
+      const tight = clamp((0.48 - view.angle) / 0.36, 0, 1);
+      const lift =
+        0.11 * (p.technique - 14) +
+        1.8 * (quality - 0.72) +
+        0.37 * (advance - 3.5) +
+        0.013 * (view.range - 14) -
+        0.55 * tight -
+        0.55 * pressure +
+        0.5 * (1 - view.visible);
+      const driven = lift < -0.17;
+      const style = driven ? 'Driven' : 'Lifted';
+      // Further out, commit more power if the plant and body shape allow it.
+      const windup = clamp((view.range - 15) / 6, 0, 1) * quality * (firstTime ? 0.5 : 1);
+      // Short finishes need less backswing, especially when the keeper
+      // or a marker is closing. Blend continuously into a full strike.
+      const short = clamp((16 - view.range) / 8, 0, 1);
+      const pace =
+        (driven ? 28.2 : 26.65) * (0.67 + quality * 0.33) +
+        windup * 3.25 -
+        short * (2.4 + 1.2 * pressure);
+      const spread =
+        (1.82 + 0.178 * view.range + 1.06 * (1 - view.visible) + 0.42 * tight) *
+        (1.02 + 1.55 * (1 - quality));
+      // Leave more margin inside the post when balance or sight is poor.
+      const aim = 34 + view.aim * (0.65 + 0.29 * quality);
+      // A controlled lift uses less vertical variation than a rushed toe under
+      // the ball. Keep height error independent of the lateral sample.
+      const verticalSpread = spread * (driven ? 0.31 : 0.57 - 0.25 * quality);
+      return { style, quality, turn, weak, speed, pace, spread, verticalSpread, aim };
+    }
+    function firstTimeChance(p, o, now) {
+      const c = p.lastControl;
+      if (
+        !c?.canRedirect ||
+        c.t !== now ||
+        c.context !== 'ground' ||
+        c.outcome !== 'clean' ||
+        o.type !== 'shot' ||
+        o.restart ||
+        !o.body ||
+        o.body.angle > 76 ||
+        o.body.strain > 0.66 ||
+        o.view.visible < 0.32 ||
+        o.view.range > 21 ||
+        c.pace > 25
+      )
+        return 0;
+      const skill = (p.firstTouch + p.technique + p.finishing + p.composure) / 4;
+      return clamp(
+        0.28 +
+          (skill - 12) * 0.054 +
+          (o.view.range < 11 ? 0.17 : 0) -
+          o.body.angle * 0.0025 -
+          c.difficulty * 0.19 -
+          0.12 * c.pressure,
+        0,
+        0.82,
+      );
+    }
     function shotPace(p, body, pressure, driven, roll) {
       const clean = (driven ? 24 : 20) + 8 * roll;
       if (!body) return clean;
@@ -281,7 +377,19 @@
       const balance = clamp(1 - 0.12 * rush - 0.09 * body.strain - 0.08 * (1 - p.energy), 0.72, 1);
       return clean * balance;
     }
-    return { defend, keeperCall, falling, margin, clearance, contact, header, weigh, shotPace };
+    return {
+      defend,
+      keeperCall,
+      falling,
+      margin,
+      clearance,
+      contact,
+      header,
+      weigh,
+      shotPace,
+      strike,
+      firstTimeChance,
+    };
   }
   if (typeof module !== 'undefined' && module.exports) module.exports = { create };
   else root.PitchFinishing = { create };

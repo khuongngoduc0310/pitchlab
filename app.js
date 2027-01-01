@@ -1787,6 +1787,18 @@
       const active = $('shotDots').querySelector('[data-attempt="' + index + '"]');
       if (active) $('shotDots').append(active);
       const where = shot.penalty ? 'Penalty' : shot.outside ? 'Outside the box' : 'Inside the box';
+      const strike = !shot.header && !shot.penalty ? shot.strike : null;
+      const strikeStats = [];
+      if (strike) {
+        if (strike.style === 'Driven' || strike.style === 'Lifted')
+          strikeStats.push(['Strike', strike.style + (strike.weak ? ' · Weak' : '')]);
+        if (Number.isFinite(strike.quality)) strikeStats.push(['Strike quality', pct(strike.quality)]);
+        if (Number.isFinite(strike.turn)) strikeStats.push(['Body turn', Math.round(strike.turn) + '°']);
+        if (Number.isFinite(strike.speed))
+          strikeStats.push(['Player speed', strike.speed.toFixed(1) + ' m/s']);
+        if (typeof shot.firstTime === 'boolean')
+          strikeStats.push(['First-time shot', shot.firstTime ? 'Yes' : 'No']);
+      }
       $('shotDetail').innerHTML =
         '<h3><span>' +
         matchTime(shot.t) +
@@ -1814,6 +1826,7 @@
           ['Pressure', pct(shot.pressure)],
           ['Ball speed', shot.speed.toFixed(1) + ' m/s'],
           ...(shot.contact ? [['Contact', pct(shot.contact.quality)]] : []),
+          ...strikeStats,
         ]
           .map(([name, v]) => '<span>' + name + '<strong>' + v + '</strong></span>')
           .join('') +

@@ -91,6 +91,32 @@ test('diagnostics reproduce a plain match, partition contacts and distinguish qu
   assert.ok(v.interceptionPossessions <= v.interceptionContacts);
   assert.ok(v.interceptionContacts <= v.interceptionAttempts);
   assert.ok(v.interceptionProbability <= v.interceptionAttempts);
+  const shotCategories = ['shotHeader', 'shotPenalty', 'shotOutsideFoot', 'shotInsideFoot'];
+  const shotFields = ['Shots', 'Goals', 'XG', 'Saves', 'Blocks', 'Misses', 'OwnGoals', 'Unresolved'];
+  for (const field of shotFields) {
+    const total = shotCategories.reduce((n, group) => n + v[group + field], 0);
+    assert.ok(Math.abs(total - v['shotAll' + field]) < 1e-8, field);
+  }
+  for (const group of [
+    'shotAll',
+    ...shotCategories,
+    'shotFirstTime',
+    'shotRunningFoot',
+    'shotDriven',
+    'shotLifted',
+  ]) {
+    const outcomes = ['Goals', 'Saves', 'Blocks', 'Misses', 'OwnGoals', 'Unresolved'];
+    assert.equal(
+      outcomes.reduce((n, field) => n + v[group + field], 0),
+      v[group + 'Shots'],
+      group,
+    );
+  }
+  assert.equal(v.shotAllShots, v.shots);
+  assert.ok(Math.abs(v.shotAllXG - v.xG) < 1e-8);
+  assert.equal(v.scoreboardGoals, v.goals);
+  assert.equal(v.shotAllGoals + v.scoreboardOwnGoals + v.otherScoreboardGoals, v.scoreboardGoals);
+  assert.ok(v.shotDrivenShots + v.shotLiftedShots <= v.shotAllShots);
   const sample = aggregate([row, row]);
   assert.equal(sample.perMatch.goals, v.goals);
   assert.equal(sample.totals.peakSpeed, v.peakSpeed);

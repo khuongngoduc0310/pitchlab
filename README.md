@@ -22,6 +22,12 @@ Open [Analysis at seed 2078](http://127.0.0.1:5226/?seed=2078&view=analysis) wit
 
 The readout shows how far the kick fell short or ran long, then how far it missed sideways. Positive direction is right of the intended line as viewed by the passer. For the measurements and limits see [Phase 3 passing](validation/passing-v16.md). Run `npm run check:passing` for the controlled trials.
 
+## Watch a first-time finish
+
+Open the [10-minute shot map at seed 2074](http://127.0.0.1:5226/?seed=2074&minutes=10&speed=max&map=shots), select **00:20 Bellingham Goal** and turn off **All paths**. Bellingham meets the ball first time from 11.7 m. The keeper has 0.24 seconds to move after reacting. The driven ball crosses the line 0.4 m left of centre.
+
+Select an open-play foot shot to see strike quality, body turn, running speed and whether the player shot first time. Strike quality describes contact. The separate xG estimate describes the scoring opportunity. See the [Phase 4 finishing results](validation/finishing-v16.md) or run `npm run check:strike` to compare controlled attempts.
+
 ## Live 2D views
 
 Use the buttons below the pitch or the number keys. Switching views leaves the clock, ball and player decisions alone. Each view keeps its own layer settings until you reload the page. **Layers → Restore defaults** resets the current view.
@@ -175,7 +181,7 @@ Open [90 minutes with Stats](http://127.0.0.1:5226/?minutes=90&seed=2071&tab=sta
 
 Select **Stats → Shot map** during play or [run a full match and open the map](http://127.0.0.1:5226/?minutes=90&seed=2071&speed=max&map=shots). Both teams attack toward the top. Larger circles show higher xG and a white centre marks a goal. Select a circle or a history row to highlight its flight in green. Switch **All paths** off to isolate it.
 
-The arrow follows the ball from release to the goal line, a block, a keeper touch or the current position of a live shot. A parry that goes in shows both the touch and the crossing. The label gives height and lateral position from the attacker's perspective. In the [v1.3 example](http://127.0.0.1:5226/?attack=0&minutes=90&seed=2071&speed=max&map=shots), compare the blocked shot by Lewandowski at 68:58 with Yamal's goal at 07:43.
+The arrow follows the ball from release to the goal line, a block, a keeper touch or the current position of a live shot. A parry that goes in shows both the touch and the crossing. The label gives height and lateral position from the attacker's perspective.
 
 Expand **How is this xG calculated?** for the selected shot's numbers. PitchLab uses a heuristic estimate at release. For distance `r` in metres, it starts with `0.98 / (1 + exp((r − 8) / 5.7))` and adds a bonus of up to 0.55 for goal space left by the keeper. It checks nine paths across the goal for defenders. It multiplies the sum by the relative opening angle raised to 1.5, by `0.24 + 0.76 × clear fraction` and by `1 − 0.55 × pressure`. Pressure rises linearly from zero at 5 m to one at contact with the nearest opponent.
 
@@ -276,7 +282,7 @@ Replay records player positions, facing, cards, ball movement and who sent each 
 - **analytics.js** records match events and player positions, and computes filtered results. **analysis-ui.js** and **analysis.css** provide the previews and interactive charts. Headless runs can pass `analytics: false` to the Match constructor.
 - **planning.js** computes fit, checks phase assignments and projects shape in isolated copies of the match. **board.js** and **board.css** provide the tactical visualiser.
 - **pieces.js** assigns takers, runners, marking and walls. **rules.js** handles contact, advantage and discipline. **restarts.js** and **restarts.css** provide the editor and referee report.
-- **finishing.js** predicts opportunities to intercept a high ball, chooses marking and cover, estimates header quality, weighs a pass against a shot and computes shot speed. **engine.js** resolves actual contact. **restarts.js** also draws the high-ball report.
+- **finishing.js** predicts opportunities to intercept a high ball, chooses marking and cover, estimates header quality, weighs a pass against a shot and models first-time attempts, shot style, power and placement. **engine.js** resolves actual contact. **restarts.js** also draws the high-ball report.
 - **rotations.js** checks cover and reserves positions before a wide run. **engine.js** handles movement, team changes and the handover to **defence.js**. `npm run check:rotations` replays 24 full matches with mirrored inverted full-back setups.
 - **spacing.js** resolves overlapping role targets after tactical partnerships and defensive assignments. `npm run check:spacing` measures spacing and passing options in 24 club matches.
 - **runs.js** coordinates off-ball movement, the timing of passes, combinations and box assignments. `npm run check:attack` measures 24 full club matches. `npm run study:attack` reproduces the 72 paired matches and both intermediate stages on the first 48 seeds.
